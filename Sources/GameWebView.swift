@@ -36,7 +36,7 @@ struct GameWebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         webView.navigationDelegate = context.coordinator
-        webView.pageZoom = scaledZoom
+        context.coordinator.applyZoom(to: webView)
         if webView.url == nil {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
@@ -45,9 +45,7 @@ struct GameWebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
         context.coordinator.zoom = zoom
-        if uiView.pageZoom != scaledZoom {
-            uiView.pageZoom = scaledZoom
-        }
+        context.coordinator.applyZoom(to: uiView)
     }
 
     private var scaledZoom: Double {
@@ -63,7 +61,15 @@ struct GameWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            webView.pageZoom = zoom * 0.6
+            applyZoom(to: webView)
+        }
+
+        func applyZoom(to webView: WKWebView) {
+            let scale = CGFloat(zoom * 0.6)
+            webView.pageZoom = 1.0
+            webView.scrollView.minimumZoomScale = 0.4
+            webView.scrollView.maximumZoomScale = 1.0
+            webView.scrollView.setZoomScale(scale, animated: false)
         }
     }
 }
@@ -111,12 +117,9 @@ struct GameScreen: View {
                 }
 
                 Menu("Масштаб") {
-                    Button("60%") { gameZoom = 0.6 }
-                    Button("70%") { gameZoom = 0.7 }
                     Button("80%") { gameZoom = 0.8 }
                     Button("90%") { gameZoom = 0.9 }
                     Button("100%") { gameZoom = 1.0 }
-                    Button("110%") { gameZoom = 1.1 }
                 }
 
                 Divider()
