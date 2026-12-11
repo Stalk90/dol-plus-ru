@@ -1,9 +1,17 @@
 import SwiftUI
 import WebKit
+import UIKit
 import UniformTypeIdentifiers
 
 final class WebViewStore: ObservableObject {
     let webView: WKWebView
+    private var zoomObservation: NSKeyValueObservation?
+
+    /// 100% in the menu equals this scale (the old, proven 60% view).
+    static let defaultZoom: CGFloat = 0.6
+    static let minZoom: CGFloat = 0.25
+    static let maxZoom: CGFloat = 1.0
+    static let zoomKey = "gameZoomScale"
 
     init() {
         let configuration = WKWebViewConfiguration()
@@ -17,25 +25,68 @@ final class WebViewStore: ObservableObject {
         webView.scrollView.backgroundColor = .black
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.scrollView.minimumZoomScale = 1.0
-        webView.scrollView.maximumZoomScale = 1.0
-        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView.scrollView.minimumZoomScale = Self.minZoom
+        webView.scrollView.maximumZoomScale = Self.maxZoom
+        webView.scrollView.bouncesZoom = true
         webView.pageZoom = 1.0
         webView.allowsBackForwardNavigationGestures = false
+
+        zoomObservation = webView.scrollView.observe(\.zoomScale, options: [.new]) { scrollView, _ in
+            let scale = scrollView.zoomScale
+            guard scale >= Self.minZoom - 0.001, scale <= Self.maxZoom + 0.001 else { return }
+            UserDefaults.standard.set(Double(scale), forKey: Self.zoomKey)
+        }
+
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        NotificationCenter.default.addObserver(
+            forName: UIDevice.orientationDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                self.applyZoom(self.savedZoom)
+            }
+        }
+    }
+
+    var savedZoom: CGFloat {
+        let value = UserDefaults.standard.double(forKey: Self.zoomKey)
+        guard value >= Double(Self.minZoom), value <= Double(Self.maxZoom) else {
+            return Self.defaultZoom
+        }
+        return CGFloat(value)
+    }
+
+    /// Applies the zoom and remembers it for the next launch.
+    func applyZoom(_ raw: CGFloat) {
+        let scale = min(max(raw, Self.minZoom), Self.maxZoom)
+        let scrollView = webView.scrollView
+        scrollView.minimumZoomScale = Self.minZoom
+        scrollView.maximumZoomScale = Self.maxZoom
+        if abs(scrollView.zoomScale - scale) > 0.001 {
+            scrollView.setZoomScale(scale, animated: false)
+        }
+        UserDefaults.standard.set(Double(scale), forKey: Self.zoomKey)
+    }
+
+    func applySavedZoom() {
+        applyZoom(savedZoom)
     }
 }
 
 struct GameWebView: UIViewRepresentable {
-    let webView: WKWebView
+    let store: WebViewStore
     let url: URL
 
     func makeCoordinator() -> Coordinator {
-        Coordinator()
+        Coordinator(store: store)
     }
 
     func makeUIView(context: Context) -> WKWebView {
+        let webView = store.webView
         webView.navigationDelegate = context.coordinator
-        webView.pageZoom = 0.6
+        store.applySavedZoom()
         if webView.url == nil {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
@@ -43,12 +94,17 @@ struct GameWebView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        uiView.pageZoom = 0.6
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
+        private let store: WebViewStore
+
+        init(store: WebViewStore) {
+            self.store = store
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            webView.pageZoom = 0.6
+            store.applySavedZoom()
         }
     }
 }
@@ -64,12 +120,26 @@ struct GameScreen: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            GameWebView(webView: store.webView, url: version.url)
+            GameWebView(store: store, url: version.url)
                 .ignoresSafeArea()
 
             Menu {
                 Button("Версия \(AppInfo.version)") { }
                     .disabled(true)
+
+                Divider()
+
+                Menu("Масштаб") {
+                    Button("50%") { store.applyZoom(0.30) }
+                    Button("60%") { store.applyZoom(0.36) }
+                    Button("70%") { store.applyZoom(0.42) }
+                    Button("80%") { store.applyZoom(0.48) }
+                    Button("90%") { store.applyZoom(0.54) }
+                    Button("100%") { store.applyZoom(0.60) }
+                    Button("110%") { store.applyZoom(0.66) }
+                    Divider()
+                    Button("Сбросить (100%)") { store.applyZoom(WebViewStore.defaultZoom) }
+                }
 
                 Divider()
 
