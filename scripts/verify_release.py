@@ -113,7 +113,7 @@ def parse_time(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def head_ok(url: str) -> bool:
+def head_ok(url: str) -> bool | None:
     request = urllib.request.Request(
         url, method="HEAD", headers={"User-Agent": HEADERS["User-Agent"]}
     )
@@ -122,6 +122,8 @@ def head_ok(url: str) -> bool:
             return 200 <= response.status < 400
     except urllib.error.HTTPError as exc:
         return 200 <= exc.code < 400
+    except Exception:  # noqa: BLE001 - network/TLS issues are reported as warnings
+        return None
 
 
 def main() -> int:
@@ -257,8 +259,11 @@ def main() -> int:
         "game ZIP": f"https://github.com/{REPO}/releases/latest/download/{GAME_ZIP_NAME}",
     }
     for label, url in links.items():
-        if not head_ok(url):
+        result = head_ok(url)
+        if result is False:
             errors.append(f"permanent {label} link does not resolve: {url}")
+        elif result is None:
+            warnings.append(f"could not check permanent {label} link (network/TLS): {url}")
 
     print(
         f"Release: {release.get('tag_name')} "
