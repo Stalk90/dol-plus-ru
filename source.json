@@ -2,7 +2,7 @@
   "name": "DoL+ RU",
   "identifier": "com.stalker.dolplusru.source",
   "subtitle": "Русская версия Degrees of Lewdity Plus",
-  "description": "Лаунчер DoL+ RU с автоскачиванием игры и быстрыми сохранениями.",
+  "description": "Русская версия Degrees of Lewdity Plus для iOS.\n\n**Скачать игру вручную:** [DoLPlus_iOS_RU.zip](https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlus_iOS_RU.zip)\n\n**Скачать IPA вручную:** [DoLPlusLauncher.ipa](https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlusLauncher.ipa)",
   "iconURL": "https://raw.githubusercontent.com/Stalk90/dol-plus-ru/QoL-apps/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
   "tintColor": "#9B5DE5",
   "apps": [
