@@ -27,7 +27,7 @@ https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlus_iOS_RU.z
 Добавь в SideStore → Sources:
 
 ```
-https://cdn.jsdelivr.net/gh/Stalk90/dol-plus-ru@QoL-apps/source.json
+https://raw.githubusercontent.com/Stalk90/dol-plus-ru/QoL-apps/source.json
 ```
 
 Тогда SideStore будет видеть новые версии приложения и предлагать обновление.
@@ -100,3 +100,17 @@ DoLPlus_iOS_RU.zip
 ```
 https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlus_iOS_RU.zip
 ```
+
+## Проблемы и решения
+
+Все проверенные решения по приложению собраны в [`QA.md`](QA.md):
+
+- масштаб игры и pinch;
+- чёрные поля и обрезка при повороте;
+- ссылки в «About» источника SideStore;
+- обновления через SideStore;
+- сборка IPA и обновление `source.json`;
+- сохранения и импорт/экспорт.
+
+Если возникла новая проблема — сначала проверь `QA.md`. После решения
+допиши туда новый раздел в формате «Проблема / Причина / Решение / Файл».
