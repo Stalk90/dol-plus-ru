@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Verify that the published release is fresh, complete and authentic.
 
 Checks performed:
@@ -20,9 +20,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import base64
 import os
 import plistlib
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import urllib.error
@@ -78,6 +81,45 @@ def download(url: str, destination: Path) -> None:
             if not chunk:
                 break
             handle.write(chunk)
+
+
+def download_asset(asset: dict, destination: Path) -> None:
+    try:
+        download(asset["browser_download_url"], destination)
+        return
+    except Exception as exc:  # noqa: BLE001 - fall back to gh for TLS/proxy issues
+        if shutil.which("gh") is None:
+            raise exc
+        subprocess.run(
+            [
+                "gh",
+                "release",
+                "download",
+                "v1",
+                "--repo",
+                REPO,
+                "--pattern",
+                asset["name"],
+                "--dir",
+                str(destination.parent),
+                "--clobber",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        if not destination.exists():
+            raise exc
+
+
+def raw_source_text() -> str:
+    try:
+        import time
+
+        return fetch_text(f"{RAW_SOURCE}?verify={int(time.time())}")
+    except Exception:  # noqa: BLE001 - fall back to the contents API
+        payload = api_json("/contents/source.json?ref=QoL-apps")
+        return base64.b64decode(payload["content"]).decode("utf-8")
 
 
 def sha256_file(path: Path) -> str:
@@ -179,7 +221,7 @@ def main() -> int:
         with tempfile.TemporaryDirectory() as temporary:
             temporary_path = Path(temporary)
             checksums_file = temporary_path / CHECKSUMS_NAME
-            download(checksums_asset["browser_download_url"], checksums_file)
+            download_asset(checksums_asset, checksums_file)
             checksums = parse_checksums(checksums_file.read_text(encoding="utf-8"))
 
             for name, asset in ((IPA_NAME, ipa_asset), (GAME_ZIP_NAME, zip_asset)):
@@ -196,7 +238,7 @@ def main() -> int:
                     )
 
             ipa_file = temporary_path / IPA_NAME
-            download(ipa_asset["browser_download_url"], ipa_file)
+            download_asset(ipa_asset, ipa_file)
             actual = sha256_file(ipa_file)
             if checksums.get(IPA_NAME) and actual != checksums[IPA_NAME]:
                 errors.append(
@@ -228,7 +270,7 @@ def main() -> int:
     try:
         import time
 
-        raw_text = fetch_text(f"{RAW_SOURCE}?verify={int(time.time())}")
+        raw_text = raw_source_text()
         raw_source = json.loads(raw_text)
         raw_entry = raw_source["apps"][0]
         raw_version = str(raw_entry.get("version", ""))
