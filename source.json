@@ -11,7 +11,7 @@
       "bundleIdentifier": "com.stalker.dolplusru",
       "developerName": "Stalk90",
       "subtitle": "Русская версия DoL+",
-      "localizedDescription": "Лаунчер Degrees of Lewdity Plus на русском. Скачивает игру с GitHub Releases, поддерживает быстрые сохранения и импорт/экспорт.",
+      "localizedDescription": "Лаунчер Degrees of Lewdity Plus на русском. Скачивает игру с GitHub Releases, поддерживает быстрые сохранения и импорт/экспорт.\n\n**Скачать игру вручную:** [DoLPlus_iOS_RU.zip](https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlus_iOS_RU.zip)\n\n**Скачать IPA вручную:** [DoLPlusLauncher.ipa](https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlusLauncher.ipa)",
       "iconURL": "https://raw.githubusercontent.com/Stalk90/dol-plus-ru/QoL-apps/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
       "tintColor": "#9B5DE5",
       "category": "utilities",
@@ -19,14 +19,15 @@
       "version": "1.8",
       "versionDate": "2026-12-12T00:00:00Z",
       "downloadURL": "https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlusLauncher.ipa",
-      "size": 442011,
+      "size": 438266,
       "minOSVersion": "15.0",
       "versions": [
         {
           "version": "1.8",
           "date": "2026-12-12T00:00:00Z",
+          "localizedDescription": "Версия 1.8: исправлен масштаб под экран iPhone, быстрые сохранения, импорт и экспорт.\n\n[Скачать игру](https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlus_iOS_RU.zip)",
           "downloadURL": "https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlusLauncher.ipa",
-          "size": 442011,
+          "size": 438266,
           "minOSVersion": "15.0"
         }
       ]
