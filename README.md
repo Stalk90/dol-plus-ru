@@ -11,6 +11,27 @@
 - `project.yml` — описание проекта для XcodeGen.
 - `.github/workflows/build-ios.yml` — сборка IPA через GitHub Actions.
 
+## Скачивание
+
+Постоянные ссылки на последнюю версию:
+
+```
+https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlusLauncher.ipa
+https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlus_iOS_RU.zip
+```
+
+Они не меняются при выпуске новых версий.
+
+## Источник для SideStore
+
+Добавь в SideStore → Sources:
+
+```
+https://cdn.jsdelivr.net/gh/Stalk90/dol-plus-ru@QoL-apps/source.json
+```
+
+Тогда SideStore будет видеть новые версии приложения и предлагать обновление.
+
 ## Сборка IPA на GitHub
 
 1. Создай **публичный** репозиторий, например `dol-plus-ru`.
