@@ -1,0 +1,53 @@
+# Changelog
+
+All user-visible changes to the DoL+ RU launcher. Dates are UTC.
+Version format: app version (build) — game version/build.
+
+## 1.9.1 (11) — 2026-12-11
+- Fixed zoom for real: the WebView is laid out at `bounds / zoom` and scaled
+  with `CGAffineTransform`, so the page reflows and fills the screen.
+- No black bars in portrait or landscape; rotation recalculates the layout.
+- Pinch and the zoom menu (50–110%) change the same persisted scale.
+- Added release tooling: `version.json`, `check_versions.py`, `release.py`,
+  `verify_release.py`, daily healthcheck workflow.
+
+## 1.9 (10) — 2026-12-11
+- App version is now visible in the launcher ("О приложении") and in the
+  in-game ⋯ menu.
+- Pinch-to-zoom enabled; zoom menu restored after 1.8.
+- Known issue: scroll-view zoom produced black bars — fixed in 1.9.1.
+
+## 1.8 (9) — 2026-12-11
+- Zoom fixed at the proven 60% view (`pageZoom = 0.6`); zoom menu removed.
+- SideStore source "About" gained direct ZIP/IPA Markdown links.
+- Known issue: no zoom choice, view too large for some users.
+
+## 1.7 (8) — 2026-12-11
+- Attempted native scroll-view zoom with delayed re-application.
+- Known issue: portrait changes had no effect; landscape cropped.
+
+## 1.6 (7) — 2026-12-11
+- Switched from `pageZoom` to scroll-view zoom.
+- Known issue: no visible difference on device.
+
+## 1.5 (6) — 2026-12-11
+- Zoom remapped so the old 60% view became the new 100%.
+- Menu 60–110%, default 100%.
+- Known issue: `pageZoom` scaled images and text unevenly.
+
+## 1.4 (5) — 2026-12-11
+- Added 60% and 70% zoom options.
+- Source metadata updated for SideStore.
+
+## 1.3 (4) — 2026-12-11
+- Reverted safe-area frames: fullscreen game again.
+- Fixed zoom persistence after navigation; options 60–110%.
+- Added app icon.
+- Permanent links switched to `releases/latest/download/...`.
+
+## 1.2 (3) — 2026-12-11
+- SideStore source (`source.json`), raw GitHub URL.
+- Autodownload and save import/export stabilized.
+
+## 1.1 and earlier
+- Initial launcher: local game scan, fullscreen WebView, quick saves.

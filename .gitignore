@@ -1,0 +1,16 @@
+# Build outputs and local artifacts
+DerivedData/
+build/
+*.ipa
+*.zip
+*.xcuserstate
+xcuserdata/
+.build/
+
+# Local scratch
+ipa_out*/
+scratch/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db

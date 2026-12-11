@@ -1,116 +1,114 @@
-# DoL+ RU Launcher для iPhone
+# DoL+ RU Launcher for iPhone
 
-Маленькое приложение-обёртка: показывает список версий игры из своей папки и запускает выбранную версию на весь экран.
+A small SwiftUI wrapper that downloads and runs the Russian build of
+*Degrees of Lewdity Plus* on iPhone. The game itself is not bundled: the app
+downloads a ZIP from GitHub Releases and keeps it inside its own Documents
+folder.
 
-Игра в приложение **не входит**. Папку с игрой нужно один раз скопировать в `Файлы → На моём iPhone → DoL+ RU`.
+- Current app version: **1.9.1 (build 11)**
+- Current game package: **0.5.12.11 (RU build 74)**
+- Minimum iOS: **15.0**
+- Bundle ID: `com.stalker.dolplusru`
 
-## Что внутри
+## Download
 
-- `Sources/` — код приложения.
-- `Support/Info.plist` — настройки приложения.
-- `project.yml` — описание проекта для XcodeGen.
-- `.github/workflows/build-ios.yml` — сборка IPA через GitHub Actions.
-
-## Скачивание
-
-Постоянные ссылки на последнюю версию:
+Permanent links (always the latest release):
 
 ```
 https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlusLauncher.ipa
 https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlus_iOS_RU.zip
 ```
 
-Они не меняются при выпуске новых версий.
-
-## Источник для SideStore
-
-Добавь в SideStore → Sources:
+SideStore source:
 
 ```
 https://raw.githubusercontent.com/Stalk90/dol-plus-ru/QoL-apps/source.json
 ```
 
-Тогда SideStore будет видеть новые версии приложения и предлагать обновление.
+## Features
 
-## Сборка IPA на GitHub
+- automatic download of the game on first launch;
+- update check against GitHub Releases;
+- fixed game path (`Documents/game/DoLPlus_RU.html`), so saves survive
+  launcher/game updates;
+- quick save / quick load, export and import of saves;
+- pinch-to-zoom and a zoom menu (50–110%, 100% = the old 60% view);
+- fullscreen WebView without safe-area frames;
+- visible app version in the launcher and in the in-game menu.
 
-1. Создай **публичный** репозиторий, например `dol-plus-ru`.
-2. Загрузи в него все файлы проекта:
-   - `project.yml`
-   - папку `Sources`
-   - папку `Support`
-   - файл `.github/workflows/build-ios.yml`
-3. Открой вкладку **Actions**.
-4. Слева выбери **Build DoLPlusLauncher IPA**.
-5. Нажми **Run workflow** → **Run workflow**.
-6. Дождись зелёной галочки.
-7. Открой завершённый запуск и скачай артефакт **DoLPlusLauncher-ipa**.
-8. Распакуй его — внутри будет `DoLPlusLauncher.ipa`.
-
-## Установка на iPhone
-
-1. Скачай `DoLPlusLauncher.ipa` на iPhone в «Файлы».
-2. Открой SideStore → **My Apps** → **+**.
-3. Выбери `DoLPlusLauncher.ipa`.
-4. Дождись установки и доверь сертификат в настройках iPhone.
-
-Если SideStore не ставит IPA, используй iLoader → **Импорт IPA**.
-
-## Добавление игры
-
-1. Запусти приложение один раз, чтобы появилась папка `DoL+ RU` в «Файлах».
-2. Открой `Файлы → На моём iPhone → DoL+ RU`.
-3. Скопируй туда папку `DoLPlus_iOS_RU` целиком.
-4. Внутри должны быть:
-   - `DoLPlus_RU.html`
-   - `img/`
-5. Открой приложение, нажми **Обновить список**.
-6. Выбери версию и нажми Play.
-
-## Быстрые сохранения
-
-В игре нажми кнопку **⋯** в правом верхнем углу:
-
-- **Быстрое сохранение** — сохраняет в `Documents/QuickSave.save`.
-- **Быстрая загрузка** — загружает этот файл.
-- **Экспорт в файл…** — системное меню «Поделиться», можно сохранить в iCloud Drive.
-- **Импорт из файла…** — выбрать `.save` из «Файлов».
-
-Обычные слоты сохранений игры тоже работают и хранятся внутри приложения.
-
-## Обновления игры
-
-Приложение само проверяет последний релиз репозитория:
+## Repository layout
 
 ```
-Stalk90/dol-plus-ru
+Sources/
+  DoLPlusLauncherApp.swift   launcher UI, version display, Help screen
+  GameInstaller.swift        GitHub API, ZIP download, unpacking, updates
+  GameWebView.swift          WKWebView, zoom container, saves menu
+Support/
+  Info.plist                 bundle settings, file sharing
+scripts/
+  check_versions.py          local version consistency check
+  verify_release.py          release freshness/authenticity check
+  release.py                 one-command release
+version.json                 single source of truth for app/game versions
+source.json                  SideStore source
+QA.md                        Russian troubleshooting (user-facing)
+docs/ai/                     English canonical documentation for the agent
 ```
 
-Первый запуск без игры: приложение автоматически скачает последний релиз.
-Если игра уже есть: при выходе новой версии появится кнопка «Обновить игру».
+## Build locally
 
-В релиз нужно прикреплять файл с точным именем:
+The IPA is built by GitHub Actions (`.github/workflows/build-ios.yml`) on a
+macOS runner with XcodeGen. Manual build:
 
-```
-DoLPlus_iOS_RU.zip
-```
-
-Ссылка для проверки:
-
-```
-https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlus_iOS_RU.zip
+```bash
+xcodegen generate
+xcodebuild -project DoLPlusLauncher.xcodeproj -scheme DoLPlusLauncher \
+  -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO build
 ```
 
-## Проблемы и решения
+## Install
 
-Все проверенные решения по приложению собраны в [`QA.md`](QA.md):
+1. Download `DoLPlusLauncher.ipa` to the iPhone.
+2. Open SideStore → My Apps → `+` and choose the IPA, or import it in iLoader.
+3. Trust the certificate if iOS asks.
+4. Launch the app once; it downloads the game (~199 MB).
 
-- масштаб игры и pinch;
-- чёрные поля и обрезка при повороте;
-- ссылки в «About» источника SideStore;
-- обновления через SideStore;
-- сборка IPA и обновление `source.json`;
-- сохранения и импорт/экспорт.
+Installing a new IPA over the old one keeps the app container, so game saves
+remain.
 
-Если возникла новая проблема — сначала проверь `QA.md`. После решения
-допиши туда новый раздел в формате «Проблема / Причина / Решение / Файл».
+## Saves
+
+The in-game **⋯** menu provides:
+
+- quick save to `Documents/QuickSave.save`;
+- quick load from the same file;
+- export to a share sheet;
+- import from Files.
+
+Regular in-game save slots also work and stay inside the app container.
+
+## Release process
+
+```bash
+python scripts/release.py --bump build
+```
+
+The script bumps `version.json`, updates `Info.plist` and `source.json`,
+triggers the build, uploads the IPA and `checksums.txt`, writes the real IPA
+size into `source.json`, and runs `verify_release.py`.
+
+Daily authenticity/freshness checks run in
+`.github/workflows/healthcheck.yml`. See [RELEASE.md](RELEASE.md) for details.
+
+## Documentation policy
+
+- English files are canonical and are the only ones used while working:
+  `README.md`, `AGENTS.md`, `CHANGELOG.md`, `RELEASE.md`, `docs/ai/*`.
+- Russian files are user-facing copies: `README.ru.md`, `QA.md`. Update them
+  only when their content actually changes or a user needs the new information.
+- The agent instructions live in [AGENTS.md](AGENTS.md).
+
+## Upstream
+
+Game: *Degrees of Lewdity Plus* by Vrelnir / DoL+ contributors.
+This is a non-commercial Russian localization and launcher.
