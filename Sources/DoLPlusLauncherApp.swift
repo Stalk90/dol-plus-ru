@@ -16,6 +16,15 @@ struct GameVersion: Identifiable, Hashable {
     let url: URL
 }
 
+enum AppInfo {
+    static var version: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
+    }
+}
+
 struct LauncherView: View {
     @State private var versions: [GameVersion] = []
     @State private var selected: GameVersion?
@@ -128,6 +137,12 @@ struct LauncherView: View {
 
                 Section(header: Text("Сохранения")) {
                     Text("Сохранения хранятся внутри приложения. Периодически экспортируй их через меню игры: «Сохранения» → «Сохранить в буфер обмена» или «Сохранить в файл».")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+
+                Section(header: Text("О приложении")) {
+                    Text("Версия \(AppInfo.version)")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }

@@ -68,6 +68,11 @@ struct GameScreen: View {
                 .ignoresSafeArea()
 
             Menu {
+                Button("Версия \(AppInfo.version)") { }
+                    .disabled(true)
+
+                Divider()
+
                 Button {
                     quickSave()
                 } label: {
