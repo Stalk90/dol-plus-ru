@@ -49,7 +49,7 @@ commit or stash first.
 - `app.version` — `MAJOR.MINOR.PATCH`; `app.build` always increments.
 - `game.version`/`game.build` — upstream DoL+ version and RU build number
   (for example `0.5.12.11`, build `74`).
-- Git tags: `app-<version>` and `game-<version>-r<build>`.
+- Git tags: `app-<version>-b<build>` and `game-<version>-r<build>`.
 - `releasedAt` is an ISO-8601 UTC timestamp set when the release starts.
 
 ## Invariants
