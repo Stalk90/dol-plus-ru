@@ -30,7 +30,12 @@ struct GameWebView: UIViewRepresentable {
     let url: URL
     let zoom: Double
 
+    func makeCoordinator() -> Coordinator {
+        Coordinator(zoom: zoom)
+    }
+
     func makeUIView(context: Context) -> WKWebView {
+        webView.navigationDelegate = context.coordinator
         webView.pageZoom = zoom
         if webView.url == nil {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
@@ -39,8 +44,21 @@ struct GameWebView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
+        context.coordinator.zoom = zoom
         if uiView.pageZoom != zoom {
             uiView.pageZoom = zoom
+        }
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        var zoom: Double
+
+        init(zoom: Double) {
+            self.zoom = zoom
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.pageZoom = zoom
         }
     }
 }
@@ -58,6 +76,7 @@ struct GameScreen: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             GameWebView(webView: store.webView, url: version.url, zoom: gameZoom)
+                .ignoresSafeArea()
 
             Menu {
                 Button {
