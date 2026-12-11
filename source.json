@@ -19,7 +19,7 @@
       "version": "1.9",
       "versionDate": "2026-12-12T00:00:00Z",
       "downloadURL": "https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlusLauncher.ipa",
-      "size": 438266,
+      "size": 445322,
       "minOSVersion": "15.0",
       "versions": [
         {
@@ -27,7 +27,7 @@
           "date": "2026-12-12T00:00:00Z",
           "localizedDescription": "Версия 1.9: версия приложения видна в лаунчере и в меню игры. Масштаб можно менять жестом (pinch) или через меню «Масштаб», выбранный масштаб запоминается.\n\n[Скачать игру](https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlus_iOS_RU.zip)",
           "downloadURL": "https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlusLauncher.ipa",
-          "size": 438266,
+          "size": 445322,
           "minOSVersion": "15.0"
         }
       ]
