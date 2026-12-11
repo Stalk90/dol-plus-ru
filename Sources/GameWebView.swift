@@ -28,8 +28,10 @@ final class WebViewStore: ObservableObject {
 struct GameWebView: UIViewRepresentable {
     let webView: WKWebView
     let url: URL
+    let zoom: Double
 
     func makeUIView(context: Context) -> WKWebView {
+        webView.pageZoom = zoom
         if webView.url == nil {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
@@ -37,6 +39,9 @@ struct GameWebView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
+        if uiView.pageZoom != zoom {
+            uiView.pageZoom = zoom
+        }
     }
 }
 
@@ -48,11 +53,11 @@ struct GameScreen: View {
     @State private var showingImporter = false
     @State private var alertText = ""
     @State private var showingAlert = false
+    @AppStorage("gameZoom") private var gameZoom: Double = 0.9
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            GameWebView(webView: store.webView, url: version.url)
-                .ignoresSafeArea()
+            GameWebView(webView: store.webView, url: version.url, zoom: gameZoom)
 
             Menu {
                 Button {
@@ -79,6 +84,13 @@ struct GameScreen: View {
                     showingImporter = true
                 } label: {
                     Label("Импорт из файла…", systemImage: "doc.badge.arrow.up")
+                }
+
+                Menu("Масштаб") {
+                    Button("80%") { gameZoom = 0.8 }
+                    Button("90%") { gameZoom = 0.9 }
+                    Button("100%") { gameZoom = 1.0 }
+                    Button("110%") { gameZoom = 1.1 }
                 }
 
                 Divider()
