@@ -3,7 +3,7 @@
   "identifier": "com.stalker.dolplusru.source",
   "subtitle": "Русская версия Degrees of Lewdity Plus",
   "description": "Лаунчер DoL+ RU с автоскачиванием игры и быстрыми сохранениями.",
-  "iconURL": "https://cdn.jsdelivr.net/gh/Stalk90/dol-plus-ru@QoL-apps/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+  "iconURL": "https://raw.githubusercontent.com/Stalk90/dol-plus-ru/QoL-apps/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
   "tintColor": "#9B5DE5",
   "apps": [
     {
@@ -12,7 +12,7 @@
       "developerName": "Stalk90",
       "subtitle": "Русская версия DoL+",
       "localizedDescription": "Лаунчер Degrees of Lewdity Plus на русском. Скачивает игру с GitHub Releases, поддерживает быстрые сохранения и импорт/экспорт.",
-      "iconURL": "https://cdn.jsdelivr.net/gh/Stalk90/dol-plus-ru@QoL-apps/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+      "iconURL": "https://raw.githubusercontent.com/Stalk90/dol-plus-ru/QoL-apps/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
       "tintColor": "#9B5DE5",
       "category": "utilities",
       "screenshots": [],
