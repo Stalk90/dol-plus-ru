@@ -67,9 +67,20 @@ struct GameWebView: UIViewRepresentable {
         func applyZoom(to webView: WKWebView) {
             let scale = CGFloat(zoom * 0.6)
             webView.pageZoom = 1.0
-            webView.scrollView.minimumZoomScale = 0.4
-            webView.scrollView.maximumZoomScale = 1.0
+            webView.scrollView.minimumZoomScale = scale
+            webView.scrollView.maximumZoomScale = scale
+            webView.scrollView.bouncesZoom = false
+            webView.scrollView.zoomScale = scale
             webView.scrollView.setZoomScale(scale, animated: false)
+
+            for delay in [0.2, 0.6, 1.2] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak webView] in
+                    guard let webView else { return }
+                    webView.scrollView.minimumZoomScale = scale
+                    webView.scrollView.maximumZoomScale = scale
+                    webView.scrollView.zoomScale = scale
+                }
+            }
         }
     }
 }
