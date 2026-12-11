@@ -28,15 +28,14 @@ final class WebViewStore: ObservableObject {
 struct GameWebView: UIViewRepresentable {
     let webView: WKWebView
     let url: URL
-    let zoom: Double
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(zoom: zoom)
+        Coordinator()
     }
 
     func makeUIView(context: Context) -> WKWebView {
         webView.navigationDelegate = context.coordinator
-        context.coordinator.applyZoom(to: webView)
+        webView.pageZoom = 0.6
         if webView.url == nil {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
@@ -44,43 +43,12 @@ struct GameWebView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        context.coordinator.zoom = zoom
-        context.coordinator.applyZoom(to: uiView)
-    }
-
-    private var scaledZoom: Double {
-        // 100% in the menu matches the old 60% rendering.
-        zoom * 0.6
+        uiView.pageZoom = 0.6
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
-        var zoom: Double
-
-        init(zoom: Double) {
-            self.zoom = zoom
-        }
-
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            applyZoom(to: webView)
-        }
-
-        func applyZoom(to webView: WKWebView) {
-            let scale = CGFloat(zoom * 0.6)
-            webView.pageZoom = 1.0
-            webView.scrollView.minimumZoomScale = scale
-            webView.scrollView.maximumZoomScale = scale
-            webView.scrollView.bouncesZoom = false
-            webView.scrollView.zoomScale = scale
-            webView.scrollView.setZoomScale(scale, animated: false)
-
-            for delay in [0.2, 0.6, 1.2] {
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak webView] in
-                    guard let webView else { return }
-                    webView.scrollView.minimumZoomScale = scale
-                    webView.scrollView.maximumZoomScale = scale
-                    webView.scrollView.zoomScale = scale
-                }
-            }
+            webView.pageZoom = 0.6
         }
     }
 }
@@ -93,11 +61,10 @@ struct GameScreen: View {
     @State private var showingImporter = false
     @State private var alertText = ""
     @State private var showingAlert = false
-    @AppStorage("gameZoomV2") private var gameZoom: Double = 1.0
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            GameWebView(webView: store.webView, url: version.url, zoom: gameZoom)
+            GameWebView(webView: store.webView, url: version.url)
                 .ignoresSafeArea()
 
             Menu {
@@ -125,12 +92,6 @@ struct GameScreen: View {
                     showingImporter = true
                 } label: {
                     Label("Импорт из файла…", systemImage: "doc.badge.arrow.up")
-                }
-
-                Menu("Масштаб") {
-                    Button("80%") { gameZoom = 0.8 }
-                    Button("90%") { gameZoom = 0.9 }
-                    Button("100%") { gameZoom = 1.0 }
                 }
 
                 Divider()
