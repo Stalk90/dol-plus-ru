@@ -106,6 +106,8 @@ struct GameScreen: View {
                 }
 
                 Menu("Масштаб") {
+                    Button("60%") { gameZoom = 0.6 }
+                    Button("70%") { gameZoom = 0.7 }
                     Button("80%") { gameZoom = 0.8 }
                     Button("90%") { gameZoom = 0.9 }
                     Button("100%") { gameZoom = 1.0 }
