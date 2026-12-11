@@ -191,7 +191,12 @@ def release_assets() -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Release DoL+ RU launcher")
-    parser.add_argument("--bump", choices=("build", "patch", "minor"), default="build")
+    parser.add_argument(
+        "--bump",
+        choices=("build", "patch", "minor"),
+        default="patch",
+        help="version bump (default: patch; use build for a rebuild without a version change)",
+    )
     parser.add_argument("--version", help="explicit app version, e.g. 2.0.0")
     parser.add_argument(
         "--no-verify", action="store_true", help="skip verify_release.py at the end"
@@ -210,7 +215,7 @@ def main() -> int:
         print(f"Next release: {version} (build {build})")
         return 0
 
-    if run(["git", "status", "--porcelain"]) != "":
+    if run(["git", "status", "--porcelain"], capture=True) != "":
         raise SystemExit("working tree is dirty; commit or stash changes first")
 
     version_path = ROOT / "version.json"
@@ -231,7 +236,9 @@ def main() -> int:
     run(["git", "add", "version.json", "Support/Info.plist", "source.json", "README.md"])
     run(["git", "commit", "-m", f"release: app {app_version} ({app_build})"])
     run(["git", "push", "origin", BRANCH])
-    head_sha = run(["git", "rev-parse", "HEAD"])
+    head_sha = run(["git", "rev-parse", "HEAD"], capture=True)
+    if not head_sha:
+        raise SystemExit("cannot read HEAD commit")
 
     print(f"Triggering {WORKFLOW} for {head_sha[:8]}...")
     run(["gh", "workflow", "run", WORKFLOW, "--repo", REPO, "--ref", BRANCH])

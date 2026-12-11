@@ -90,7 +90,7 @@ Regular in-game save slots also work and stay inside the app container.
 ## Release process
 
 ```bash
-python scripts/release.py --bump build
+python scripts/release.py
 ```
 
 The script bumps `version.json`, updates `Info.plist` and `source.json`,

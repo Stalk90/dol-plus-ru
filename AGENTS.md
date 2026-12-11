@@ -40,7 +40,7 @@ changes or the user needs them. Do not treat them as the source of truth.
 
 ```bash
 python scripts/check_versions.py          # local consistency
-python scripts/release.py --bump build    # full release
+python scripts/release.py                 # full release (patch by default)
 python scripts/verify_release.py          # freshness + authenticity
 ```
 

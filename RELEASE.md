@@ -3,8 +3,12 @@
 ## Standard release (one command)
 
 ```bash
-python scripts/release.py --bump build
+python scripts/release.py
 ```
+
+This bumps the patch version by default. Use `--bump build` only for a
+rebuild that should keep the same marketing version, or `--bump minor` for a
+feature release.
 
 This performs the full flow:
 
