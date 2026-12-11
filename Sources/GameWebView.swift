@@ -17,6 +17,10 @@ final class WebViewStore: ObservableObject {
         webView.scrollView.backgroundColor = .black
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.minimumZoomScale = 1.0
+        webView.scrollView.maximumZoomScale = 1.0
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView.pageZoom = 1.0
         webView.allowsBackForwardNavigationGestures = false
     }
 }
@@ -95,6 +99,7 @@ struct GameScreen: View {
             .padding(.trailing, 12)
         }
         .background(Color.black)
+        .statusBarHidden(true)
         .sheet(isPresented: $showingImporter) {
             DocumentPicker { url in
                 importSave(from: url)
