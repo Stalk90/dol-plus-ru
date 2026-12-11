@@ -3,6 +3,10 @@
 All user-visible changes to the DoL+ RU launcher. Dates are UTC.
 Version format: app version (build) — game version/build.
 
+## 1.9.1 (12) — 2026-12-11
+- Tooling-only rebuild: standardized docs, single version source, release
+  automation and daily authenticity/freshness checks. No gameplay changes.
+
 ## 1.9.1 (11) — 2026-12-11
 - Fixed zoom for real: the WebView is laid out at `bounds / zoom` and scaled
   with `CGAffineTransform`, so the page reflows and fills the screen.
