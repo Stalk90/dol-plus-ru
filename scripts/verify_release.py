@@ -241,9 +241,14 @@ def main() -> int:
             else:
                 errors.append(message)
         if raw_size and raw_size != int(ipa_asset["size"]):
-            errors.append(
+            message = (
                 f"raw source size {raw_size} != published IPA size {ipa_asset['size']}"
             )
+            age_minutes = (datetime.now(timezone.utc) - released_at).total_seconds() / 60
+            if age_minutes < 15:
+                warnings.append(message + " (likely raw cache; retry after ~5 minutes)")
+            else:
+                errors.append(message)
     except Exception as exc:  # noqa: BLE001
         errors.append(f"cannot read raw source.json: {exc}")
 

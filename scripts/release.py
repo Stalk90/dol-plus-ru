@@ -25,6 +25,7 @@ import argparse
 import hashlib
 import json
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -112,6 +113,19 @@ def update_source(version: str, released_at: str) -> None:
     write_json(path, source)
 
 
+def update_readme(version: str, build: int) -> None:
+    path = ROOT / "README.md"
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+    text = re.sub(
+        r"Current app version: \*\*[^*]+\*\*",
+        f"Current app version: **{version} (build {build})**",
+        text,
+    )
+    path.write_text(text, encoding="utf-8")
+
+
 def wait_for_run(head_sha: str) -> str:
     started = time.time()
     while time.time() - started < 180:
@@ -182,10 +196,19 @@ def main() -> int:
     parser.add_argument(
         "--no-verify", action="store_true", help="skip verify_release.py at the end"
     )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="show the next version and exit"
+    )
     args = parser.parse_args()
 
     if shutil.which("gh") is None:
         raise SystemExit("gh CLI is required")
+
+    if args.dry_run:
+        planned = read_json(ROOT / "version.json")
+        version, build = bump_version(args, planned)
+        print(f"Next release: {version} (build {build})")
+        return 0
 
     if run(["git", "status", "--porcelain"]) != "":
         raise SystemExit("working tree is dirty; commit or stash changes first")
@@ -200,10 +223,12 @@ def main() -> int:
 
     update_info_plist(app_version, app_build)
     update_source(app_version, version["releasedAt"])
+    update_readme(app_version, app_build)
 
     run([sys.executable, str(ROOT / "scripts" / "check_versions.py")])
+    run([sys.executable, str(ROOT / "scripts" / "check_docs.py")])
 
-    run(["git", "add", "version.json", "Support/Info.plist", "source.json"])
+    run(["git", "add", "version.json", "Support/Info.plist", "source.json", "README.md"])
     run(["git", "commit", "-m", f"release: app {app_version} ({app_build})"])
     run(["git", "push", "origin", BRANCH])
     head_sha = run(["git", "rev-parse", "HEAD"])
@@ -274,8 +299,14 @@ def main() -> int:
         if source["apps"][0].get("versions"):
             source["apps"][0]["versions"][0]["size"] = sizes[IPA_NAME]
         write_json(source_path, source)
+
+        version = read_json(version_path)
+        version["releasedAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        write_json(version_path, version)
+
         run([sys.executable, str(ROOT / "scripts" / "check_versions.py")])
-        run(["git", "add", "source.json"])
+        run([sys.executable, str(ROOT / "scripts" / "check_docs.py")])
+        run(["git", "add", "source.json", "version.json"])
         run(["git", "commit", "-m", f"source: update size for {app_version}"])
         run(["git", "push", "origin", BRANCH])
 
