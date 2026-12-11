@@ -36,7 +36,7 @@ struct GameWebView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> WKWebView {
         webView.navigationDelegate = context.coordinator
-        webView.pageZoom = zoom
+        webView.pageZoom = scaledZoom
         if webView.url == nil {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
@@ -45,9 +45,14 @@ struct GameWebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
         context.coordinator.zoom = zoom
-        if uiView.pageZoom != zoom {
-            uiView.pageZoom = zoom
+        if uiView.pageZoom != scaledZoom {
+            uiView.pageZoom = scaledZoom
         }
+    }
+
+    private var scaledZoom: Double {
+        // 100% in the menu matches the old 60% rendering.
+        zoom * 0.6
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
@@ -58,7 +63,7 @@ struct GameWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            webView.pageZoom = zoom
+            webView.pageZoom = zoom * 0.6
         }
     }
 }
@@ -71,7 +76,7 @@ struct GameScreen: View {
     @State private var showingImporter = false
     @State private var alertText = ""
     @State private var showingAlert = false
-    @AppStorage("gameZoom") private var gameZoom: Double = 0.9
+    @AppStorage("gameZoomV2") private var gameZoom: Double = 1.0
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
