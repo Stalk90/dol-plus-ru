@@ -5,11 +5,11 @@ import UniformTypeIdentifiers
 
 final class WebViewStore: ObservableObject {
     let webView: WKWebView
-    private var zoomObservation: NSKeyValueObservation?
+    weak var container: GameContainerView?
 
     /// 100% in the menu equals this scale (the old, proven 60% view).
     static let defaultZoom: CGFloat = 0.6
-    static let minZoom: CGFloat = 0.25
+    static let minZoom: CGFloat = 0.3
     static let maxZoom: CGFloat = 1.0
     static let zoomKey = "gameZoomScale"
 
@@ -25,34 +25,16 @@ final class WebViewStore: ObservableObject {
         webView.scrollView.backgroundColor = .black
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
-        webView.scrollView.minimumZoomScale = Self.minZoom
-        webView.scrollView.maximumZoomScale = Self.maxZoom
-        webView.scrollView.bouncesZoom = true
+        webView.scrollView.minimumZoomScale = 1.0
+        webView.scrollView.maximumZoomScale = 1.0
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView.pageZoom = 1.0
         webView.allowsBackForwardNavigationGestures = false
-
-        zoomObservation = webView.scrollView.observe(\.zoomScale, options: [.new]) { scrollView, _ in
-            let scale = scrollView.zoomScale
-            guard scale >= Self.minZoom - 0.001, scale <= Self.maxZoom + 0.001 else { return }
-            UserDefaults.standard.set(Double(scale), forKey: Self.zoomKey)
-        }
-
-        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
-        NotificationCenter.default.addObserver(
-            forName: UIDevice.orientationDidChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            guard let self else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                self.applyZoom(self.savedZoom)
-            }
-        }
     }
 
     var savedZoom: CGFloat {
         let value = UserDefaults.standard.double(forKey: Self.zoomKey)
-        guard value >= Double(Self.minZoom), value <= Double(Self.maxZoom) else {
+        guard value >= Double(Self.minZoom), value <= Double(Self.maxZoom), value > 0 else {
             return Self.defaultZoom
         }
         return CGFloat(value)
@@ -61,17 +43,82 @@ final class WebViewStore: ObservableObject {
     /// Applies the zoom and remembers it for the next launch.
     func applyZoom(_ raw: CGFloat) {
         let scale = min(max(raw, Self.minZoom), Self.maxZoom)
-        let scrollView = webView.scrollView
-        scrollView.minimumZoomScale = Self.minZoom
-        scrollView.maximumZoomScale = Self.maxZoom
-        if abs(scrollView.zoomScale - scale) > 0.001 {
-            scrollView.setZoomScale(scale, animated: false)
-        }
         UserDefaults.standard.set(Double(scale), forKey: Self.zoomKey)
+        container?.setZoom(scale)
     }
 
     func applySavedZoom() {
         applyZoom(savedZoom)
+    }
+
+    func saveZoom(_ raw: CGFloat) {
+        let scale = min(max(raw, Self.minZoom), Self.maxZoom)
+        UserDefaults.standard.set(Double(scale), forKey: Self.zoomKey)
+    }
+}
+
+/// Hosts the web view at a virtual size larger than the screen and scales it
+/// back down. The page lays out at the larger size (like browser zoom), so the
+/// content reflows to fill the width instead of leaving black bars.
+final class GameContainerView: UIView {
+    let webView: WKWebView
+    var onZoomChanged: ((CGFloat) -> Void)?
+
+    private(set) var zoom: CGFloat = 1.0
+    private var pinchStartZoom: CGFloat = 1.0
+
+    init(webView: WKWebView) {
+        self.webView = webView
+        super.init(frame: .zero)
+        backgroundColor = .black
+        clipsToBounds = true
+        addSubview(webView)
+        addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:))))
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func setZoom(_ value: CGFloat) {
+        let clamped = min(max(value, WebViewStore.minZoom), WebViewStore.maxZoom)
+        guard abs(clamped - zoom) > 0.0001 else { return }
+        zoom = clamped
+        setNeedsLayout()
+        layoutIfNeeded()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0, bounds.height > 0 else { return }
+
+        let layoutSize = CGSize(width: bounds.width / zoom, height: bounds.height / zoom)
+        webView.transform = .identity
+        webView.layer.anchorPoint = CGPoint(x: 0, y: 0)
+        webView.layer.position = .zero
+        webView.bounds = CGRect(origin: .zero, size: layoutSize)
+        webView.transform = CGAffineTransform(scaleX: zoom, y: zoom)
+    }
+
+    @objc private func handlePinch(_ gesture: UIPinchGestureRecognizer) {
+        switch gesture.state {
+        case .began:
+            pinchStartZoom = zoom
+        case .changed:
+            let proposed = min(
+                max(pinchStartZoom * gesture.scale, WebViewStore.minZoom),
+                WebViewStore.maxZoom
+            )
+            if abs(proposed - zoom) > 0.002 {
+                zoom = proposed
+                setNeedsLayout()
+                layoutIfNeeded()
+            }
+        case .ended, .cancelled:
+            onZoomChanged?(zoom)
+        default:
+            break
+        }
     }
 }
 
@@ -83,17 +130,22 @@ struct GameWebView: UIViewRepresentable {
         Coordinator(store: store)
     }
 
-    func makeUIView(context: Context) -> WKWebView {
-        let webView = store.webView
-        webView.navigationDelegate = context.coordinator
-        store.applySavedZoom()
-        if webView.url == nil {
-            webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+    func makeUIView(context: Context) -> GameContainerView {
+        let container = GameContainerView(webView: store.webView)
+        container.onZoomChanged = { [store] scale in
+            store.saveZoom(scale)
         }
-        return webView
+        store.container = container
+        container.setZoom(store.savedZoom)
+
+        store.webView.navigationDelegate = context.coordinator
+        if store.webView.url == nil {
+            store.webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        }
+        return container
     }
 
-    func updateUIView(_ uiView: WKWebView, context: Context) {
+    func updateUIView(_ uiView: GameContainerView, context: Context) {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
@@ -104,7 +156,8 @@ struct GameWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            store.applySavedZoom()
+            store.container?.setNeedsLayout()
+            store.container?.layoutIfNeeded()
         }
     }
 }
