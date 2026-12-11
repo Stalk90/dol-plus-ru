@@ -14,3 +14,4 @@ scratch/
 # OS/editor noise
 .DS_Store
 Thumbs.db
+scripts/__pycache__/
