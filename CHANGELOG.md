@@ -3,16 +3,19 @@
 All user-visible changes to the DoL+ RU launcher. Dates are UTC.
 Version format: app version (build) — game version/build.
 
-## Unreleased — incremental game updates
+## 1.9.4 (15) — 2026-12-12
 - The game package is split into `DoLPlus_RU_html.zip` (~11 MB) and
   `DoLPlus_img.zip` (~130 MB) with `manifest.json`; the launcher downloads only
   the parts whose SHA-256 changed. The legacy full ZIP stays for older apps.
-- HTML updates are chunked (256 KiB): only changed chunks are fetched with HTTP
-  Range requests, so a translation-only game release is tens of kilobytes.
+- HTML updates are chunked (content-defined, 16–128 KiB): only changed chunks
+  are fetched with HTTP Range requests, so a translation-only game release is
+  tens of kilobytes (measured: 3 of 640 chunks, ~71 KB gzipped).
+- The launcher shows the installed translation version and a short changelog
+  from the manifest `translation` block (cached for offline display); the game
+  menu has the same info and a manual update check.
 - Updates resume after a dropped connection instead of restarting.
 - Automatic update check: on launch, on return to foreground and every
-  15 minutes while the app is open (throttled to once per 10 minutes); the
-  in-game menu also has a manual check.
+  15 minutes while the app is open (throttled to once per 10 minutes).
 - Installed hashes are stored in `UserDefaults["installedGameState"]`;
   legacy installs migrate without re-downloading.
 
