@@ -50,7 +50,7 @@ python scripts/verify_release.py          # freshness + authenticity
 
 CI:
 
-- `.github/workflows/build-ios.yml` — IPA build on `macos-15-intel`
+- `.github/workflows/build-ios.yml` — IPA build on `macos-15`
   (artifact `DoLPlusLauncher-ipa`).
 - `.github/workflows/test-ios.yml` — Swift unit tests on `macos-15`.
 - `.github/workflows/validate.yml` — metadata, lint and Python tests.
