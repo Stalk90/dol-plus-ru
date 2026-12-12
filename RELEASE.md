@@ -59,6 +59,9 @@ python tools\verify_artifacts.py
 `manifest.json` is the contract with the launcher: bumping the game must update
 `html.sha256` (and `img.sha256` when art changed) or the app will keep
 reporting an update. Launcher code only trusts hashes from the manifest.
+Changed HTML chunks are fetched from the raw `DoLPlus_RU.html` asset, so keep it
+published alongside the manifest; `--upload` skips the image pack when its
+digest is unchanged.
 
 ## Dry runs and tests
 
@@ -83,8 +86,8 @@ ruff check scripts tests              # lint
 
 - Latest release tag: `v1` (permanent links depend on it).
 - Asset names: `DoLPlusLauncher.ipa`, `DoLPlus_iOS_RU.zip` (legacy full
-  package), `manifest.json`, `DoLPlus_RU_html.zip`, `DoLPlus_img.zip`,
-  `checksums.txt`.
+  package), `manifest.json`, `DoLPlus_RU.html` (raw, for Range reads),
+  `DoLPlus_RU_html.zip`, `DoLPlus_img.zip`, `checksums.txt`.
 - `source.json` `apps[0].size` (and `versions[0].size`) equals the IPA size.
 - `source.json` `version` equals `version.json` app version.
 - Bundle ID `com.stalker.dolplusru` and game path

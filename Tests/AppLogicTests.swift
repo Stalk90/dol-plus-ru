@@ -64,8 +64,8 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(manifest.game.build, 74)
         XCTAssertEqual(manifest.html.size, 67612692)
         XCTAssertEqual(manifest.html.packedSize, 11619234)
+        XCTAssertNil(manifest.html.chunks)
         XCTAssertEqual(manifest.img.files, 33077)
-        XCTAssertEqual(manifest.chunks?.count, 0)
     }
 
     func testManifestWithoutChunksDecodes() throws {
@@ -76,8 +76,88 @@ final class AppLogicTests: XCTestCase {
          "img": {"name": "i.zip", "size": 1, "sha256": "b"}}
         """
         let manifest = try JSONDecoder().decode(GameManifest.self, from: Data(json.utf8))
-        XCTAssertNil(manifest.chunks)
+        XCTAssertNil(manifest.html.chunks)
         XCTAssertNil(manifest.html.packedSize)
+        XCTAssertNil(manifest.html.rawName)
+    }
+
+    // MARK: - Chunked HTML updates
+
+    static let chunkManifestJSON = """
+    {
+      "schema": 2,
+      "game": {"version": "1", "build": 1, "tag": "game-1-r1"},
+      "html": {
+        "name": "h.zip",
+        "path": "h.html",
+        "rawName": "h.html",
+        "size": 8,
+        "sha256": "9c56cc51b374c3ba189210d5b6d4bf57790d351c96c47c02190ecf1e430635ab",
+        "packedSize": 10,
+        "packSha256": "aaa",
+        "chunkSize": 4,
+        "chunks": [
+          {"index": 0, "size": 4, "sha256": "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589"},
+          {"index": 1, "size": 4, "sha256": "e5e088a0b66163a0a26a5e053d2a4496dc16ab6e0e3dd1adf2d16aa84a078c9d"}
+        ]
+      },
+      "img": {"name": "i.zip", "size": 1, "sha256": "b"}
+    }
+    """
+
+    func testChunkPlanReusesMatchingChunks() throws {
+        let html = try decodedChunkManifest().html
+        let plan = ChunkPlanner.plan(localHTML: Data("abcdXXXX".utf8), html: html)
+        XCTAssertEqual(plan?.changed, [1])
+        XCTAssertEqual(plan?.totalBytes, 4)
+    }
+
+    func testChunkPlanIsEmptyForIdenticalFile() throws {
+        let html = try decodedChunkManifest().html
+        let plan = ChunkPlanner.plan(localHTML: Data("abcdefgh".utf8), html: html)
+        XCTAssertEqual(plan?.changed, [])
+        XCTAssertEqual(plan?.totalBytes, 0)
+    }
+
+    func testChunkPlanWithoutLocalFileDownloadsEverything() throws {
+        let html = try decodedChunkManifest().html
+        let plan = ChunkPlanner.plan(localHTML: nil, html: html)
+        XCTAssertEqual(plan?.changed, [0, 1])
+        XCTAssertEqual(plan?.totalBytes, 8)
+    }
+
+    func testChunkPlanIsNilWithoutChunkTable() throws {
+        let manifest = try decodedManifest()
+        XCTAssertNil(ChunkPlanner.plan(localHTML: nil, html: manifest.html))
+    }
+
+    func testAssembleCombinesLocalAndDownloadedChunks() throws {
+        let html = try decodedChunkManifest().html
+        let data = ChunkPlanner.assemble(
+            localHTML: Data("abcdXXXX".utf8),
+            html: html,
+            downloaded: [1: Data("efgh".utf8)]
+        )
+        XCTAssertEqual(data, Data("abcdefgh".utf8))
+        XCTAssertEqual(FileDigest.sha256(of: data!), html.sha256)
+    }
+
+    func testAssembleFailsWithoutAChangedChunk() throws {
+        let html = try decodedChunkManifest().html
+        XCTAssertNil(ChunkPlanner.assemble(
+            localHTML: Data("abcdXXXX".utf8),
+            html: html,
+            downloaded: [:]
+        ))
+    }
+
+    func testAssembleRejectsCorruptChunk() throws {
+        let html = try decodedChunkManifest().html
+        XCTAssertNil(ChunkPlanner.assemble(
+            localHTML: Data("abcdXXXX".utf8),
+            html: html,
+            downloaded: [1: Data("wxyz".utf8)]
+        ))
     }
 
     func testPlanInstallsEverythingWhenNothingIsInstalled() throws {
@@ -196,5 +276,9 @@ final class AppLogicTests: XCTestCase {
 
     private func decodedManifest() throws -> GameManifest {
         try JSONDecoder().decode(GameManifest.self, from: Data(Self.manifestJSON.utf8))
+    }
+
+    private func decodedChunkManifest() throws -> GameManifest {
+        try JSONDecoder().decode(GameManifest.self, from: Data(Self.chunkManifestJSON.utf8))
     }
 }

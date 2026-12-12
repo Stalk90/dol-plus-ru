@@ -5,6 +5,10 @@ import Foundation
 /// Resume data is kept in the temporary directory, so a dropped 130 MB image
 /// pack continues where it stopped instead of starting over.
 final class FileDownloader: NSObject, URLSessionDownloadDelegate {
+    enum DownloadError: Error {
+        case rangeUnsupported
+        case badChunk
+    }
     private var continuation: CheckedContinuation<URL, Error>?
     private var progressHandler: ((Double) -> Void)?
     private var resumeURL: URL?
@@ -41,6 +45,26 @@ final class FileDownloader: NSObject, URLSessionDownloadDelegate {
             self.task = task
             task.resume()
         }
+    }
+
+    /// Fetches one byte range. Throws when the server ignores the Range header
+    /// or returns the wrong number of bytes, so callers can fall back.
+    func fetchChunk(url: URL, chunk: GameManifest.Chunk, chunkSize: Int) async throws -> Data {
+        let start = chunk.index * chunkSize
+        let end = start + chunk.size - 1
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
+        request.setValue("bytes=\(start)-\(end)", forHTTPHeaderField: "Range")
+        request.setValue("DoLPlusLauncher", forHTTPHeaderField: "User-Agent")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 206 else {
+            throw DownloadError.rangeUnsupported
+        }
+        guard data.count == chunk.size,
+              FileDigest.sha256(of: data) == chunk.sha256 else {
+            throw DownloadError.badChunk
+        }
+        return data
     }
 
     /// Stops the transfer and keeps resume data for the next attempt.

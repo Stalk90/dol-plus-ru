@@ -7,6 +7,8 @@ Version format: app version (build) — game version/build.
 - The game package is split into `DoLPlus_RU_html.zip` (~11 MB) and
   `DoLPlus_img.zip` (~130 MB) with `manifest.json`; the launcher downloads only
   the parts whose SHA-256 changed. The legacy full ZIP stays for older apps.
+- HTML updates are chunked (256 KiB): only changed chunks are fetched with HTTP
+  Range requests, so a translation-only game release is tens of kilobytes.
 - Updates resume after a dropped connection instead of restarting.
 - Automatic update check: on launch, on return to foreground and every
   15 minutes while the app is open (throttled to once per 10 minutes); the

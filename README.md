@@ -78,8 +78,9 @@ xcodebuild -project DoLPlusLauncher.xcodeproj -scheme DoLPlusLauncher \
 3. Trust the certificate if iOS asks.
 4. Launch the app once; it downloads the game (~11 MB HTML pack and the
    ~130 MB image pack on the first run).
-5. Later updates download only the parts that changed, so a translation-only
-   release is about 11 MB.
+5. Later updates download only the parts that changed: a translation-only
+   release fetches just the changed 256 KiB HTML chunks (tens of KB), and the
+   ~130 MB image pack is downloaded only when the art changes.
 
 The launcher checks for game updates on launch, when the app becomes active
 and every 15 minutes while it stays open. The in-game menu also has a manual

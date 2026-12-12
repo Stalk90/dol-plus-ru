@@ -176,23 +176,61 @@ final class GameInstaller: ObservableObject {
 
             try ensureGameFolder()
 
-            let htmlBytes = Double(plan.html ? (manifest.html.packedSize ?? manifest.html.size) : 0)
+            var localHTML: Data?
+            var chunkPlan: ChunkPlan?
+            var htmlWeight = Double(plan.html ? (manifest.html.packedSize ?? manifest.html.size) : 0)
+            if plan.html, hasGame {
+                localHTML = try? Data(contentsOf: gameHTML, options: .mappedIfSafe)
+                if let local = localHTML {
+                    chunkPlan = ChunkPlanner.plan(localHTML: local, html: manifest.html)
+                }
+                if let chunkPlan, chunkPlan.totalBytes < Int(htmlWeight) {
+                    htmlWeight = Double(chunkPlan.totalBytes)
+                } else {
+                    chunkPlan = nil
+                }
+            }
+
+            let htmlBytes = htmlWeight
             let imgBytes = Double(plan.img ? manifest.img.size : 0)
             let totalBytes = max(htmlBytes + imgBytes, 1)
             var finished: Double = 0
 
             if plan.html {
-                status = "Скачивание игры…"
-                let zip = try await downloader.download(
-                    from: assetURL(manifest.html.name),
-                    resumeKey: "html"
-                ) { [weak self] value in
-                    Task { @MainActor in
-                        self?.progress = (finished + value * htmlBytes) / totalBytes
+                var updatedByChunks = false
+                if let chunkPlan, chunkPlan.changed.isEmpty == false, let local = localHTML {
+                    status = "Обновление игры…"
+                    do {
+                        try await installHTMLChunks(
+                            manifest: manifest,
+                            local: local,
+                            plan: chunkPlan
+                        ) { [weak self] value in
+                            Task { @MainActor in
+                                self?.progress = (finished + value * htmlBytes) / totalBytes
+                            }
+                        }
+                        updatedByChunks = true
+                    } catch {
+                        // Range requests can be refused by a proxy: fall back to
+                        // the complete (deflated) HTML pack.
+                        updatedByChunks = false
                     }
                 }
-                status = "Распаковка игры…"
-                try installHTMLPack(zip: zip, manifest: manifest)
+
+                if !updatedByChunks {
+                    status = "Скачивание игры…"
+                    let zip = try await downloader.download(
+                        from: assetURL(manifest.html.name),
+                        resumeKey: "html"
+                    ) { [weak self] value in
+                        Task { @MainActor in
+                            self?.progress = (finished + value * htmlBytes) / totalBytes
+                        }
+                    }
+                    status = "Распаковка игры…"
+                    try installHTMLPack(zip: zip, manifest: manifest)
+                }
                 finished += htmlBytes
                 progress = finished / totalBytes
             }
@@ -271,6 +309,81 @@ final class GameInstaller: ObservableObject {
         if !fileManager.fileExists(atPath: gameFolder.path) {
             try fileManager.createDirectory(at: gameFolder, withIntermediateDirectories: true)
         }
+    }
+
+    private func installHTMLChunks(
+        manifest: GameManifest,
+        local: Data,
+        plan: ChunkPlan,
+        progress: @escaping (Double) -> Void
+    ) async throws {
+        guard let chunkSize = manifest.html.chunkSize, chunkSize > 0,
+              let chunks = manifest.html.chunks else {
+            throw InstallError.badManifest
+        }
+
+        let url = assetURL(manifest.html.rawName ?? manifest.html.path)
+        let downloader = self.downloader
+        var downloaded: [Int: Data] = [:]
+        var received = 0
+        let total = max(plan.totalBytes, 1)
+
+        try await withThrowingTaskGroup(of: (Int, Data).self) { group in
+            var iterator = plan.changed.makeIterator()
+            for _ in 0..<min(4, plan.changed.count) {
+                guard let index = iterator.next() else { break }
+                let chunk = chunks[index]
+                group.addTask {
+                    (index, try await downloader.fetchChunk(url: url, chunk: chunk, chunkSize: chunkSize))
+                }
+            }
+            while let (index, data) = try await group.next() {
+                downloaded[index] = data
+                received += data.count
+                progress(min(Double(received) / Double(total), 1.0))
+                if let next = iterator.next() {
+                    let chunk = chunks[next]
+                    group.addTask {
+                        (next, try await downloader.fetchChunk(url: url, chunk: chunk, chunkSize: chunkSize))
+                    }
+                }
+            }
+        }
+
+        guard let assembled = ChunkPlanner.assemble(
+            localHTML: local,
+            html: manifest.html,
+            downloaded: downloaded
+        ),
+            assembled.count == manifest.html.size,
+            FileDigest.sha256(of: assembled) == manifest.html.sha256 else {
+            throw InstallError.badHash
+        }
+        try replaceHTML(with: assembled)
+    }
+
+    private func replaceHTML(with data: Data) throws {
+        let fileManager = FileManager.default
+        let temp = fileManager.temporaryDirectory
+            .appendingPathComponent("DoLHtmlNew-\(UUID().uuidString).html")
+        try data.write(to: temp, options: .atomic)
+        defer { try? fileManager.removeItem(at: temp) }
+
+        let backup = temp.deletingLastPathComponent()
+            .appendingPathComponent("DoLHtmlOld-\(UUID().uuidString).html")
+        let target = gameHTML
+        if fileManager.fileExists(atPath: target.path) {
+            try fileManager.moveItem(at: target, to: backup)
+        }
+        do {
+            try fileManager.moveItem(at: temp, to: target)
+        } catch {
+            if fileManager.fileExists(atPath: backup.path) {
+                try? fileManager.moveItem(at: backup, to: target)
+            }
+            throw error
+        }
+        try? fileManager.removeItem(at: backup)
     }
 
     private func installHTMLPack(zip: URL, manifest: GameManifest) throws {

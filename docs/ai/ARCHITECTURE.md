@@ -31,8 +31,12 @@
 3. If no game is installed, `installer.installLatest()` downloads the HTML pack
    and the image pack, verifies their SHA-256, unpacks them into
    `Documents/game` and stores the installed hashes.
-4. Later updates download only the parts whose hashes changed: a text-only
-   release ships an ~11 MB HTML pack, an unchanged image pack is skipped.
+4. Later updates compare per-chunk hashes from `manifest.html.chunks` with the
+   installed HTML: only changed 256 KiB chunks are fetched with HTTP Range
+   requests against `DoLPlus_RU.html`, then the file is reassembled and its
+   full SHA-256 is verified. The image pack is skipped unless `img.sha256`
+   changed. If a proxy refuses Range requests, the launcher falls back to the
+   deflated HTML pack.
 5. Checks run on launch, when the app becomes active and every 15 minutes
    while it stays open; the launcher throttles them to once per 10 minutes.
 6. Selecting a version presents `GameScreen` in a `fullScreenCover`; its menu
@@ -47,7 +51,8 @@ Assets in the `v1` release:
 
 | Asset | Purpose |
 |---|---|
-| `manifest.json` | versions, sizes and SHA-256 for both parts |
+| `manifest.json` | versions, sizes, SHA-256 and HTML chunk table |
+| `DoLPlus_RU.html` | raw HTML (~67 MB) used for Range chunk reads |
 | `DoLPlus_RU_html.zip` | deflated single-file HTML archive (~11 MB) |
 | `DoLPlus_img.zip` | stored `img/` tree (~130 MB, only when art changes) |
 | `DoLPlus_iOS_RU.zip` | legacy full package kept for launcher ≤ 1.9.1 |

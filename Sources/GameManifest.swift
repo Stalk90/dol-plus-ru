@@ -20,6 +20,9 @@ struct GameManifest: Decodable, Equatable {
         let sha256: String
         let packedSize: Int?
         let packSha256: String?
+        let rawName: String?
+        let chunkSize: Int?
+        let chunks: [Chunk]?
     }
 
     struct Img: Decodable, Equatable {
@@ -40,7 +43,6 @@ struct GameManifest: Decodable, Equatable {
     let game: Game
     let html: HTML
     let img: Img
-    let chunks: [Chunk]?
 }
 
 /// What is currently installed, persisted between launches.
@@ -56,6 +58,70 @@ struct GameInstallPlan: Equatable {
     let img: Bool
 
     var isEmpty: Bool { !html && !img }
+}
+
+/// Which HTML chunks changed and how many bytes they need.
+struct ChunkPlan: Equatable {
+    let changed: [Int]
+    let totalBytes: Int
+
+    var isEmpty: Bool { changed.isEmpty }
+}
+
+enum ChunkPlanner {
+    /// Returns nil when the manifest has no chunk table.
+    static func plan(localHTML: Data?, html: GameManifest.HTML) -> ChunkPlan? {
+        guard let chunkSize = html.chunkSize, chunkSize > 0,
+              let chunks = html.chunks, !chunks.isEmpty else {
+            return nil
+        }
+        var changed: [Int] = []
+        var totalBytes = 0
+        for chunk in chunks {
+            let start = chunk.index * chunkSize
+            var matches = false
+            if let local = localHTML, start >= 0, chunk.size > 0, start + chunk.size <= local.count {
+                let data = local.subdata(in: start..<(start + chunk.size))
+                matches = FileDigest.sha256(of: data) == chunk.sha256
+            }
+            if !matches {
+                changed.append(chunk.index)
+                totalBytes += chunk.size
+            }
+        }
+        return ChunkPlan(changed: changed, totalBytes: totalBytes)
+    }
+
+    /// Rebuilds the HTML from the local file and the downloaded chunks.
+    /// Returns nil when a chunk is missing or does not match its hash.
+    static func assemble(
+        localHTML: Data?,
+        html: GameManifest.HTML,
+        downloaded: [Int: Data]
+    ) -> Data? {
+        guard let chunks = html.chunks else { return nil }
+        var out = Data()
+        out.reserveCapacity(chunks.reduce(0) { $0 + $1.size })
+        for chunk in chunks {
+            if let data = downloaded[chunk.index] {
+                guard data.count == chunk.size,
+                      FileDigest.sha256(of: data) == chunk.sha256 else { return nil }
+                out.append(data)
+                continue
+            }
+            guard let local = localHTML else { return nil }
+            let start = chunk.index * chunkSize(html)
+            guard start >= 0, chunk.size > 0, start + chunk.size <= local.count else { return nil }
+            let data = local.subdata(in: start..<(start + chunk.size))
+            guard FileDigest.sha256(of: data) == chunk.sha256 else { return nil }
+            out.append(data)
+        }
+        return out
+    }
+
+    private static func chunkSize(_ html: GameManifest.HTML) -> Int {
+        max(html.chunkSize ?? 1, 1)
+    }
 }
 
 enum GameUpdateLogic {
