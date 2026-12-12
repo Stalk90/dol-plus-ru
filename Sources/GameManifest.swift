@@ -14,8 +14,8 @@ struct GameManifest: Decodable, Equatable {
     }
 
     /// Current translation version plus a short changelog.
-    struct Translation: Decodable, Equatable {
-        struct Entry: Decodable, Equatable {
+    struct Translation: Codable, Equatable {
+        struct Entry: Codable, Equatable {
             let tag: String?
             let version: String?
             let build: Int?
