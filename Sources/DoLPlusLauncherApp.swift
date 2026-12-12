@@ -34,6 +34,7 @@ struct LauncherView: View {
     @State private var versions: [GameVersion] = []
     @State private var selected: GameVersion?
     @State private var showingHelp = false
+    @State private var showingChangelog = false
     @StateObject private var installer = GameInstaller()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -60,8 +61,13 @@ struct LauncherView: View {
                                         Text(version.title)
                                             .font(.headline)
                                             .foregroundColor(.primary)
+                                        if let label = translationLabel(for: version) {
+                                            Text("Перевод: \(label)")
+                                                .font(.caption)
+                                                .foregroundColor(.secondary)
+                                        }
                                         Text(version.url.lastPathComponent)
-                                            .font(.caption)
+                                            .font(.caption2)
                                             .foregroundColor(.secondary)
                                     }
                                     Spacer()
@@ -165,6 +171,16 @@ struct LauncherView: View {
                     Text("Версия \(AppInfo.version)")
                         .font(.footnote)
                         .foregroundColor(.secondary)
+                    if let tag = installedTranslationTag {
+                        Text("Перевод: \(GameUpdateLogic.displayVersion(for: tag))")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
+                    Button {
+                        showingChangelog = true
+                    } label: {
+                        Label("Что нового в переводе", systemImage: "sparkles")
+                    }
                 }
             }
             .navigationTitle("DoL+ RU")
@@ -200,6 +216,23 @@ struct LauncherView: View {
         .sheet(isPresented: $showingHelp) {
             HelpView()
         }
+        .sheet(isPresented: $showingChangelog) {
+            ChangelogView(
+                translation: installer.translation,
+                installedTag: installer.installedVersion
+            )
+        }
+    }
+
+    private var installedTranslationTag: String? {
+        installer.installedVersion ?? installer.translation?.tag
+    }
+
+    private func translationLabel(for version: GameVersion) -> String? {
+        guard version.url.deletingLastPathComponent().lastPathComponent == "game" else {
+            return nil
+        }
+        return installedTranslationTag.map(GameUpdateLogic.displayVersion(for:))
     }
 
     private static let checkedFormatter: DateFormatter = {
@@ -235,8 +268,8 @@ struct LauncherView: View {
                         if let preferred {
                             let installed = UserDefaults.standard.string(forKey: "installedGameVersion")
                             let title: String
-                            if item.lastPathComponent == "game", let installed {
-                                title = "Игра \(GameUpdateLogic.displayVersion(for: installed))"
+                            if item.lastPathComponent == "game", installed != nil {
+                                title = "Игра"
                             } else {
                                 title = item.lastPathComponent
                             }
@@ -251,6 +284,76 @@ struct LauncherView: View {
 
         versions = found.sorted {
             $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+        }
+    }
+}
+
+struct ChangelogView: View {
+    let translation: GameManifest.Translation?
+    let installedTag: String?
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationView {
+            List {
+                if let installedTag {
+                    Section(header: Text("Установлено")) {
+                        Text(GameUpdateLogic.displayVersion(for: installedTag))
+                            .font(.footnote)
+                    }
+                }
+
+                if let translation {
+                    Section(header: Text("Актуальный перевод")) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(translation.tag.map(GameUpdateLogic.displayVersion(for:)) ?? "—")
+                                .font(.headline)
+                            if let date = translation.date {
+                                Text(date)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                            ForEach(translation.notes ?? [], id: \.self) { note in
+                                Text("• \(note)")
+                                    .font(.footnote)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                } else {
+                    Text("Данных о переводе пока нет. Проверь обновление.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+
+                if let history = translation?.history, !history.isEmpty {
+                    Section(header: Text("Предыдущие сборки")) {
+                        ForEach(Array(history.enumerated()), id: \.offset) { _, entry in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(entry.tag.map(GameUpdateLogic.displayVersion(for:)) ?? "—")
+                                    .font(.subheadline)
+                                if let date = entry.date {
+                                    Text(date)
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                                ForEach(entry.notes ?? [], id: \.self) { note in
+                                    Text("• \(note)")
+                                        .font(.caption)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Что нового")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Готово") { dismiss() }
+                }
+            }
         }
     }
 }

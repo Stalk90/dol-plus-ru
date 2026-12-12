@@ -118,15 +118,24 @@ def update_source(version: str, released_at: str) -> None:
 
 def update_readme(version: str, build: int) -> None:
     path = ROOT / "README.md"
-    if not path.is_file():
-        return
-    text = path.read_text(encoding="utf-8")
-    text = re.sub(
-        r"Current app version: \*\*[^*]+\*\*",
-        f"Current app version: **{version} (build {build})**",
-        text,
-    )
-    path.write_text(text, encoding="utf-8")
+    if path.is_file():
+        text = path.read_text(encoding="utf-8")
+        text = re.sub(
+            r"Current app version: \*\*[^*]+\*\*",
+            f"Current app version: **{version} (build {build})**",
+            text,
+        )
+        path.write_text(text, encoding="utf-8")
+
+    russian = ROOT / "README.ru.md"
+    if russian.is_file():
+        text = russian.read_text(encoding="utf-8")
+        text = re.sub(
+            r"Версия приложения: \*\*[^*]+\*\*",
+            f"Версия приложения: **{version} (build {build})**",
+            text,
+        )
+        russian.write_text(text, encoding="utf-8")
 
 
 def wait_for_run(head_sha: str) -> str:
@@ -284,7 +293,7 @@ def main() -> int:
     run([sys.executable, str(ROOT / "scripts" / "check_versions.py")])
     run([sys.executable, str(ROOT / "scripts" / "check_docs.py")])
 
-    run(["git", "add", "version.json", "Support/Info.plist", "source.json", "README.md"])
+    run(["git", "add", "version.json", "Support/Info.plist", "source.json", "README.md", "README.ru.md"])
     run(["git", "commit", "-m", f"release: app {app_version} ({app_build})"])
     run(["git", "push", "origin", BRANCH])
     head_sha = run(["git", "rev-parse", "HEAD"], capture=True)

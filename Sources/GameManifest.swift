@@ -4,13 +4,42 @@ import CryptoKit
 /// Splitting the game into parts: the manifest describes the current release.
 ///
 /// The launcher downloads `manifest.json`, compares hashes with the installed
-/// copy and fetches only the parts that changed.  `chunks` is reserved for
-/// chunked HTML updates and may be absent.
+/// copy and fetches only the parts that changed.  The HTML chunk table lives in
+/// a separate `html-chunks.json` so periodic update checks stay small.
 struct GameManifest: Decodable, Equatable {
     struct Game: Decodable, Equatable {
         let version: String
         let build: Int
         let tag: String
+    }
+
+    /// Current translation version plus a short changelog.
+    struct Translation: Decodable, Equatable {
+        struct Entry: Decodable, Equatable {
+            let tag: String?
+            let version: String?
+            let build: Int?
+            let date: String?
+            let notes: [String]?
+        }
+
+        let tag: String?
+        let version: String?
+        let build: Int?
+        let date: String?
+        let notes: [String]?
+        let history: [Entry]?
+    }
+
+    struct ChunkListInfo: Decodable, Equatable {
+        let name: String
+        let size: Int?
+        let sha256: String?
+        let count: Int?
+        let algorithm: String?
+        let min: Int?
+        let mask: Int?
+        let max: Int?
     }
 
     struct HTML: Decodable, Equatable {
@@ -21,8 +50,7 @@ struct GameManifest: Decodable, Equatable {
         let packedSize: Int?
         let packSha256: String?
         let rawName: String?
-        let chunkSize: Int?
-        let chunks: [Chunk]?
+        let chunkList: ChunkListInfo?
     }
 
     struct Img: Decodable, Equatable {
@@ -33,16 +61,29 @@ struct GameManifest: Decodable, Equatable {
         let files: Int?
     }
 
+    let schema: Int
+    let game: Game
+    let html: HTML
+    let img: Img
+    let translation: Translation?
+}
+
+/// Content-defined chunk descriptors published in `html-chunks.json`.
+struct ChunkList: Decodable, Equatable {
     struct Chunk: Decodable, Equatable {
-        let index: Int
+        let offset: Int
         let size: Int
         let sha256: String
     }
 
     let schema: Int
-    let game: Game
-    let html: HTML
-    let img: Img
+    let algorithm: String
+    let min: Int
+    let mask: Int
+    let max: Int
+    let size: Int
+    let count: Int
+    let chunks: [Chunk]
 }
 
 /// What is currently installed, persisted between launches.
@@ -68,59 +109,102 @@ struct ChunkPlan: Equatable {
     var isEmpty: Bool { changed.isEmpty }
 }
 
-enum ChunkPlanner {
-    /// Returns nil when the manifest has no chunk table.
-    static func plan(localHTML: Data?, html: GameManifest.HTML) -> ChunkPlan? {
-        guard let chunkSize = html.chunkSize, chunkSize > 0,
-              let chunks = html.chunks, !chunks.isEmpty else {
-            return nil
+/// Hashes of the installed HTML chunks, used to reuse unchanged bytes.
+struct LocalChunkIndex {
+    private(set) var chunks: [String: (offset: Int, size: Int)] = [:]
+
+    init?(localHTML: Data, parameters: ChunkList) {
+        for (offset, size) in ContentChunker.chunks(
+            in: localHTML,
+            minSize: parameters.min,
+            mask: parameters.mask,
+            maxSize: parameters.max
+        ) {
+            guard offset + size <= localHTML.count else { return nil }
+            let data = localHTML.subdata(in: offset..<(offset + size))
+            chunks[FileDigest.sha256(of: data)] = (offset, size)
         }
+    }
+
+    func entry(for chunk: ChunkList.Chunk) -> (offset: Int, size: Int)? {
+        chunks[chunk.sha256]
+    }
+}
+
+enum ChunkPlanner {
+    static func plan(local: LocalChunkIndex?, chunks: [ChunkList.Chunk]) -> ChunkPlan {
         var changed: [Int] = []
         var totalBytes = 0
-        for chunk in chunks {
-            let start = chunk.index * chunkSize
-            var matches = false
-            if let local = localHTML, start >= 0, chunk.size > 0, start + chunk.size <= local.count {
-                let data = local.subdata(in: start..<(start + chunk.size))
-                matches = FileDigest.sha256(of: data) == chunk.sha256
-            }
-            if !matches {
-                changed.append(chunk.index)
+        for (position, chunk) in chunks.enumerated() {
+            if local?.entry(for: chunk) == nil {
+                changed.append(position)
                 totalBytes += chunk.size
             }
         }
         return ChunkPlan(changed: changed, totalBytes: totalBytes)
     }
 
-    /// Rebuilds the HTML from the local file and the downloaded chunks.
-    /// Returns nil when a chunk is missing or does not match its hash.
+    /// Rebuilds the HTML from the installed file and the downloaded chunks.
     static func assemble(
         localHTML: Data?,
-        html: GameManifest.HTML,
+        local: LocalChunkIndex?,
+        chunks: [ChunkList.Chunk],
         downloaded: [Int: Data]
     ) -> Data? {
-        guard let chunks = html.chunks else { return nil }
         var out = Data()
         out.reserveCapacity(chunks.reduce(0) { $0 + $1.size })
-        for chunk in chunks {
-            if let data = downloaded[chunk.index] {
+        for (position, chunk) in chunks.enumerated() {
+            if let data = downloaded[position] {
                 guard data.count == chunk.size,
                       FileDigest.sha256(of: data) == chunk.sha256 else { return nil }
                 out.append(data)
                 continue
             }
-            guard let local = localHTML else { return nil }
-            let start = chunk.index * chunkSize(html)
-            guard start >= 0, chunk.size > 0, start + chunk.size <= local.count else { return nil }
-            let data = local.subdata(in: start..<(start + chunk.size))
-            guard FileDigest.sha256(of: data) == chunk.sha256 else { return nil }
-            out.append(data)
+            guard let entry = local?.entry(for: chunk),
+                  let localHTML,
+                  entry.size == chunk.size,
+                  entry.offset + entry.size <= localHTML.count else { return nil }
+            out.append(localHTML.subdata(in: entry.offset..<(entry.offset + entry.size)))
         }
         return out
     }
+}
 
-    private static func chunkSize(_ html: GameManifest.HTML) -> Int {
-        max(html.chunkSize ?? 1, 1)
+/// Gear-hash content-defined chunking. Parameters and the gear table must match
+/// `build_game_packs.py` exactly; boundaries follow content, so inserted text
+/// only affects nearby chunks.
+enum ContentChunker {
+    static let gear: [UInt32] = (0..<256).map { value in
+        let digest = SHA256.hash(data: Data([UInt8(value)]))
+        let bytes = Array(digest)
+        return UInt32(bytes[0])
+            | UInt32(bytes[1]) << 8
+            | UInt32(bytes[2]) << 16
+            | UInt32(bytes[3]) << 24
+    }
+
+    static func chunks(in data: Data, minSize: Int, mask: Int, maxSize: Int) -> [(offset: Int, size: Int)] {
+        var result: [(offset: Int, size: Int)] = []
+        let minSize = max(minSize, 1)
+        let maxSize = max(maxSize, minSize)
+        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            let bytes = raw.bindMemory(to: UInt8.self)
+            var start = 0
+            var rolling: UInt32 = 0
+            for index in 0..<bytes.count {
+                rolling = (rolling << 1) &+ gear[Int(bytes[index])]
+                let size = index - start + 1
+                if (size >= minSize && (Int(rolling) & mask) == 0) || size >= maxSize {
+                    result.append((start, size))
+                    start = index + 1
+                    rolling = 0
+                }
+            }
+            if start < bytes.count {
+                result.append((start, bytes.count - start))
+            }
+        }
+        return result
     }
 }
 
@@ -180,6 +264,10 @@ enum GameUpdateLogic {
 enum FileDigest {
     static func sha256(of data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func sha256Bytes(of data: Data) -> [UInt8] {
+        Array(SHA256.hash(data: data))
     }
 
     static func sha256(ofFile url: URL) throws -> String {

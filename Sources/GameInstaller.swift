@@ -12,6 +12,7 @@ final class GameInstaller: ObservableObject {
     @Published var updateAvailable = false
     @Published var errorMessage: String?
     @Published var lastCheckedAt: Date?
+    @Published var translation: GameManifest.Translation?
 
     private let owner = "Stalk90"
     private let repo = "dol-plus-ru"
@@ -19,6 +20,7 @@ final class GameInstaller: ObservableObject {
     private let checkInterval: TimeInterval = 10 * 60
     private let autoCheckInterval: TimeInterval = 15 * 60
     private let lastCheckKey = "lastGameUpdateCheck"
+    private let translationKey = "lastTranslationInfo"
 
     private var autoCheckTimer: Timer?
     private var isChecking = false
@@ -27,6 +29,10 @@ final class GameInstaller: ObservableObject {
         installedVersion = GameUpdateLogic.loadState().tag
         if UserDefaults.standard.object(forKey: lastCheckKey) != nil {
             lastCheckedAt = Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: lastCheckKey))
+        }
+        if let data = UserDefaults.standard.data(forKey: translationKey),
+           let info = try? JSONDecoder().decode(GameManifest.Translation.self, from: data) {
+            translation = info
         }
     }
 
@@ -89,6 +95,7 @@ final class GameInstaller: ObservableObject {
         do {
             let manifest = try await fetchManifest()
             latestVersion = manifest.game.tag
+            storeTranslation(manifest.translation)
 
             var state = GameUpdateLogic.loadState()
             let localHash = try localHTMLHash(state: state)
@@ -148,6 +155,7 @@ final class GameInstaller: ObservableObject {
         do {
             let manifest = try await fetchManifest()
             latestVersion = manifest.game.tag
+            storeTranslation(manifest.translation)
 
             var state = GameUpdateLogic.loadState()
             let localHash = try localHTMLHash(state: state)
@@ -177,17 +185,21 @@ final class GameInstaller: ObservableObject {
             try ensureGameFolder()
 
             var localHTML: Data?
+            var localIndex: LocalChunkIndex?
+            var chunkList: ChunkList?
             var chunkPlan: ChunkPlan?
             var htmlWeight = Double(plan.html ? (manifest.html.packedSize ?? manifest.html.size) : 0)
-            if plan.html, hasGame {
+            if plan.html, hasGame, let info = manifest.html.chunkList {
                 localHTML = try? Data(contentsOf: gameHTML, options: .mappedIfSafe)
-                if let local = localHTML {
-                    chunkPlan = ChunkPlanner.plan(localHTML: local, html: manifest.html)
-                }
-                if let chunkPlan, chunkPlan.totalBytes < Int(htmlWeight) {
-                    htmlWeight = Double(chunkPlan.totalBytes)
-                } else {
-                    chunkPlan = nil
+                if let local = localHTML, let list = try? await fetchChunkList(info),
+                   let index = LocalChunkIndex(localHTML: local, parameters: list) {
+                    let candidate = ChunkPlanner.plan(local: index, chunks: list.chunks)
+                    if candidate.totalBytes < Int(htmlWeight) {
+                        chunkList = list
+                        localIndex = index
+                        chunkPlan = candidate
+                        htmlWeight = Double(candidate.totalBytes)
+                    }
                 }
             }
 
@@ -198,12 +210,15 @@ final class GameInstaller: ObservableObject {
 
             if plan.html {
                 var updatedByChunks = false
-                if let chunkPlan, chunkPlan.changed.isEmpty == false, let local = localHTML {
+                if let chunkPlan, chunkPlan.changed.isEmpty == false,
+                   let local = localHTML, let localIndex, let chunkList {
                     status = "Обновление игры…"
                     do {
                         try await installHTMLChunks(
                             manifest: manifest,
+                            chunkList: chunkList,
                             local: local,
+                            localIndex: localIndex,
                             plan: chunkPlan
                         ) { [weak self] value in
                             Task { @MainActor in
@@ -313,15 +328,13 @@ final class GameInstaller: ObservableObject {
 
     private func installHTMLChunks(
         manifest: GameManifest,
+        chunkList: ChunkList,
         local: Data,
+        localIndex: LocalChunkIndex,
         plan: ChunkPlan,
         progress: @escaping (Double) -> Void
     ) async throws {
-        guard let chunkSize = manifest.html.chunkSize, chunkSize > 0,
-              let chunks = manifest.html.chunks else {
-            throw InstallError.badManifest
-        }
-
+        let chunks = chunkList.chunks
         let url = assetURL(manifest.html.rawName ?? manifest.html.path)
         let downloader = self.downloader
         var downloaded: [Int: Data] = [:]
@@ -331,20 +344,20 @@ final class GameInstaller: ObservableObject {
         try await withThrowingTaskGroup(of: (Int, Data).self) { group in
             var iterator = plan.changed.makeIterator()
             for _ in 0..<min(4, plan.changed.count) {
-                guard let index = iterator.next() else { break }
-                let chunk = chunks[index]
+                guard let position = iterator.next() else { break }
+                let chunk = chunks[position]
                 group.addTask {
-                    (index, try await downloader.fetchChunk(url: url, chunk: chunk, chunkSize: chunkSize))
+                    (position, try await downloader.fetchChunk(url: url, chunk: chunk))
                 }
             }
-            while let (index, data) = try await group.next() {
-                downloaded[index] = data
+            while let (position, data) = try await group.next() {
+                downloaded[position] = data
                 received += data.count
                 progress(min(Double(received) / Double(total), 1.0))
                 if let next = iterator.next() {
                     let chunk = chunks[next]
                     group.addTask {
-                        (next, try await downloader.fetchChunk(url: url, chunk: chunk, chunkSize: chunkSize))
+                        (next, try await downloader.fetchChunk(url: url, chunk: chunk))
                     }
                 }
             }
@@ -352,7 +365,8 @@ final class GameInstaller: ObservableObject {
 
         guard let assembled = ChunkPlanner.assemble(
             localHTML: local,
-            html: manifest.html,
+            local: localIndex,
+            chunks: chunks,
             downloaded: downloaded
         ),
             assembled.count == manifest.html.size,
@@ -360,6 +374,30 @@ final class GameInstaller: ObservableObject {
             throw InstallError.badHash
         }
         try replaceHTML(with: assembled)
+    }
+
+    private func fetchChunkList(_ info: GameManifest.ChunkListInfo) async throws -> ChunkList {
+        guard let size = info.size, let sha256 = info.sha256 else {
+            throw InstallError.badManifest
+        }
+        let data = try await downloader.fetchData(assetURL(info.name))
+        guard data.count == size, FileDigest.sha256(of: data) == sha256 else {
+            throw InstallError.badHash
+        }
+        guard let list = try? JSONDecoder().decode(ChunkList.self, from: data),
+              list.chunks.count == list.count,
+              list.chunks.allSatisfy({ $0.size > 0 && $0.offset >= 0 }) else {
+            throw InstallError.badManifest
+        }
+        return list
+    }
+
+    private func storeTranslation(_ value: GameManifest.Translation?) {
+        guard let value else { return }
+        translation = value
+        if let data = try? JSONEncoder().encode(value) {
+            UserDefaults.standard.set(data, forKey: translationKey)
+        }
     }
 
     private func replaceHTML(with data: Data) throws {

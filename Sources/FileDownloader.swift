@@ -6,6 +6,7 @@ import Foundation
 /// pack continues where it stopped instead of starting over.
 final class FileDownloader: NSObject, URLSessionDownloadDelegate {
     enum DownloadError: Error {
+        case badResponse
         case rangeUnsupported
         case badChunk
     }
@@ -47,13 +48,23 @@ final class FileDownloader: NSObject, URLSessionDownloadDelegate {
         }
     }
 
-    /// Fetches one byte range. Throws when the server ignores the Range header
-    /// or returns the wrong number of bytes, so callers can fall back.
-    func fetchChunk(url: URL, chunk: GameManifest.Chunk, chunkSize: Int) async throws -> Data {
-        let start = chunk.index * chunkSize
-        let end = start + chunk.size - 1
+    /// Downloads a small JSON asset (the HTML chunk table).
+    func fetchData(_ url: URL, timeout: TimeInterval = 30) async throws -> Data {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        request.setValue("DoLPlusLauncher", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw DownloadError.badResponse
+        }
+        return data
+    }
+
+    /// Fetches one chunk range. Throws when the server ignores the Range header
+    /// or returns the wrong bytes, so callers can fall back.
+    func fetchChunk(url: URL, chunk: ChunkList.Chunk) async throws -> Data {
+        let end = chunk.offset + chunk.size - 1
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
-        request.setValue("bytes=\(start)-\(end)", forHTTPHeaderField: "Range")
+        request.setValue("bytes=\(chunk.offset)-\(end)", forHTTPHeaderField: "Range")
         request.setValue("DoLPlusLauncher", forHTTPHeaderField: "User-Agent")
 
         let (data, response) = try await URLSession.shared.data(for: request)

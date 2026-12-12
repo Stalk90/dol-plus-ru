@@ -178,6 +178,7 @@ struct GameScreen: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var store = WebViewStore()
     @State private var showingImporter = false
+    @State private var showingChangelog = false
     @State private var alertText = ""
     @State private var showingAlert = false
 
@@ -189,6 +190,17 @@ struct GameScreen: View {
             Menu {
                 Button("Версия \(AppInfo.version)") { }
                     .disabled(true)
+
+                if let tag = installer.installedVersion ?? installer.translation?.tag {
+                    Button("Перевод \(GameUpdateLogic.displayVersion(for: tag))") { }
+                        .disabled(true)
+                }
+
+                Button {
+                    showingChangelog = true
+                } label: {
+                    Label("Что нового в переводе", systemImage: "sparkles")
+                }
 
                 Divider()
 
@@ -271,6 +283,12 @@ struct GameScreen: View {
             DocumentPicker { url in
                 importSave(from: url)
             }
+        }
+        .sheet(isPresented: $showingChangelog) {
+            ChangelogView(
+                translation: installer.translation,
+                installedTag: installer.installedVersion
+            )
         }
         .alert("DoL+ RU", isPresented: $showingAlert) {
             Button("OK", role: .cancel) { }
