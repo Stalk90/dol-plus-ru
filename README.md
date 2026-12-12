@@ -5,7 +5,7 @@ A small SwiftUI wrapper that downloads and runs the Russian build of
 downloads a ZIP from GitHub Releases and keeps it inside its own Documents
 folder.
 
-- Current app version: **1.9.5 (build 16)**
+- Current app version: **1.9.6 (build 17)**
 - Current game package: **0.5.12.11 (RU build 74)**
 - Minimum iOS: **15.0**
 - Bundle ID: `com.stalker.dolplusru`
