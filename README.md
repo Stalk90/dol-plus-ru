@@ -59,6 +59,20 @@ QA.md                        Russian troubleshooting (user-facing)
 docs/ai/                     English canonical documentation for the agent
 ```
 
+Where to look:
+
+| Need | File |
+|---|---|
+| Game update logic, auto checks | `Sources/GameInstaller.swift` |
+| Manifest/chunk models, SHA-256, CDC | `Sources/GameManifest.swift` |
+| Resumable downloads, Range requests | `Sources/FileDownloader.swift` |
+| Launcher UI, changelog sheet | `Sources/DoLPlusLauncherApp.swift` |
+| In-game menu, zoom, saves | `Sources/GameWebView.swift` |
+| Release automation | `scripts/release.py` |
+| Release verification | `scripts/verify_release.py` |
+| Architecture and assets | `docs/ai/ARCHITECTURE.md` |
+| Fixed problems | `docs/ai/TROUBLESHOOTING.md` |
+
 ## Build locally
 
 The IPA is built by GitHub Actions (`.github/workflows/build-ios.yml`) on a

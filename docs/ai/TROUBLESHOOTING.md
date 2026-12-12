@@ -118,6 +118,54 @@ Check `scripts/verify_release.py` output. It compares the latest release
 assets, `checksums.txt`, the IPA embedded plist, `source.json`, the raw source
 and the permanent links.
 
+### `docs check` warns that README.ru.md is older than README.md
+
+**Cause:** `release.py` rewrites the English README (version line) and the check
+compares the last commit timestamps.
+
+**Fix:** `release.py` now updates the version line in `README.ru.md` too and
+commits both files. If the warning appears for other content, update the Russian
+copy in the same commit.
+
+### `Translation must conform to Encodable`
+
+**Cause:** the manifest model was `Decodable` only, but the launcher caches the
+translation block in `UserDefaults` and needs `Codable`.
+
+**Fix:** keep `GameManifest.Translation` (and its `Entry`) `Codable`.
+
+## Incremental game updates
+
+### A text-only update still downloads the whole HTML
+
+Chunk boundaries must follow content, not fixed offsets: insertions shift every
+later byte, so fixed 256 KiB chunks reported 256 of 258 chunks changed (99.2%).
+The fix is content-defined chunking (gear hash, 16–128 KiB,
+`ContentChunker`/`build_game_packs.py`). Verify with the chunk delta tooling:
+a text-only rebuild should change only a few chunks.
+
+Chunks are published separately in `html-chunks.json` so the periodic
+`manifest.json` check stays ~1.5 KB instead of ~70 KB. The launcher downloads
+the chunk table only when it is about to update.
+
+### Old launcher versions after a manifest schema change
+
+Keep new manifest fields optional and never remove fields that older clients
+read. Schema 3 dropped `html.chunks`; launcher 1.9.2/1.9.3 treat the missing
+table as "no chunks" and fall back to the deflated HTML pack, which is correct.
+
+### Chunk download fails behind a proxy
+
+`FileDownloader.fetchChunk` requires `206 Partial Content` and verifies each
+chunk hash. Any failure makes `installHTMLChunks` throw and the installer falls
+back to `DoLPlus_RU_html.zip`. Do not remove that fallback.
+
+### Update check download size
+
+`manifest.json` is fetched on launch, on foreground and every 15 minutes
+(throttled to 10 minutes). Keep it small: chunk tables and other bulk data belong
+in separate assets referenced by name and SHA-256.
+
 ## Saves
 
 ### Saves disappeared after update

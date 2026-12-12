@@ -51,7 +51,8 @@ Assets in the `v1` release:
 
 | Asset | Purpose |
 |---|---|
-| `manifest.json` | versions, sizes, SHA-256 and HTML chunk table |
+| `manifest.json` | versions, sizes, SHA-256, chunk-list reference and translation notes |
+| `html-chunks.json` | content-defined HTML chunks (offsets + SHA-256) |
 | `DoLPlus_RU.html` | raw HTML (~67 MB) used for Range chunk reads |
 | `DoLPlus_RU_html.zip` | deflated single-file HTML archive (~11 MB) |
 | `DoLPlus_img.zip` | stored `img/` tree (~130 MB, only when art changes) |

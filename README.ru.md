@@ -81,6 +81,18 @@ SideStore может не показывать Update: тогда скачай I
 IPA собирается в GitHub Actions на `macos-15` (XcodeGen + кэш SwiftPM).
 Swift-тесты запускаются отдельным workflow `test-ios.yml`.
 
+Куда смотреть:
+
+| Задача | Файл |
+|---|---|
+| Логика обновлений и автопроверок | `Sources/GameInstaller.swift` |
+| Манифест, чанки, SHA-256, CDC | `Sources/GameManifest.swift` |
+| Докачка и Range-запросы | `Sources/FileDownloader.swift` |
+| Интерфейс лаунчера, ченджлог | `Sources/DoLPlusLauncherApp.swift` |
+| Меню игры, масштаб, сохранения | `Sources/GameWebView.swift` |
+| Автоматизация релиза | `scripts/release.py` |
+| Проверка релиза | `scripts/verify_release.py` |
+
 ## Документация
 
 - `README.md` — английская техническая документация (основная);
