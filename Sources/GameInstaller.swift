@@ -11,15 +11,23 @@ final class GameInstaller: ObservableObject {
     @Published var latestVersion: String?
     @Published var updateAvailable = false
     @Published var errorMessage: String?
+    @Published var lastCheckedAt: Date?
 
     private let owner = "Stalk90"
     private let repo = "dol-plus-ru"
-    private let assetName = "DoLPlus_iOS_RU.zip"
-    private let versionKey = "installedGameVersion"
     private let downloader = FileDownloader()
+    private let checkInterval: TimeInterval = 10 * 60
+    private let autoCheckInterval: TimeInterval = 15 * 60
+    private let lastCheckKey = "lastGameUpdateCheck"
+
+    private var autoCheckTimer: Timer?
+    private var isChecking = false
 
     init() {
-        installedVersion = UserDefaults.standard.string(forKey: versionKey)
+        installedVersion = GameUpdateLogic.loadState().tag
+        if UserDefaults.standard.object(forKey: lastCheckKey) != nil {
+            lastCheckedAt = Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: lastCheckKey))
+        }
     }
 
     var documents: URL {
@@ -38,23 +46,86 @@ final class GameInstaller: ObservableObject {
         FileManager.default.fileExists(atPath: gameHTML.path)
     }
 
-    func refresh() {
-        installedVersion = UserDefaults.standard.string(forKey: versionKey)
+    var installedDisplayVersion: String? {
+        installedVersion.map(GameUpdateLogic.displayVersion(for:))
     }
 
-    func checkForUpdate(silent: Bool = false) async {
-        guard !isBusy else { return }
-        do {
-            let release = try await fetchLatestRelease()
-            latestVersion = release.tag_name
-            if let installedVersion {
-                updateAvailable = installedVersion != release.tag_name
-            } else {
-                updateAvailable = false
+    var latestDisplayVersion: String? {
+        latestVersion.map(GameUpdateLogic.displayVersion(for:))
+    }
+
+    func refresh() {
+        installedVersion = GameUpdateLogic.loadState().tag
+    }
+
+    // MARK: - Update checks
+
+    /// Silently re-checks while the app stays open.
+    func startAutoCheck() {
+        guard autoCheckTimer == nil else { return }
+        let timer = Timer.scheduledTimer(withTimeInterval: autoCheckInterval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                await self?.checkForUpdate(silent: true)
             }
+        }
+        timer.tolerance = 60
+        autoCheckTimer = timer
+    }
+
+    func stopAutoCheck() {
+        autoCheckTimer?.invalidate()
+        autoCheckTimer = nil
+    }
+
+    func checkForUpdate(silent: Bool = false, force: Bool = false) async {
+        guard !isBusy, !isChecking else { return }
+        if !force, let last = lastCheckedAt, Date().timeIntervalSince(last) < checkInterval {
+            return
+        }
+
+        isChecking = true
+        defer { isChecking = false }
+
+        do {
+            let manifest = try await fetchManifest()
+            latestVersion = manifest.game.tag
+
+            var state = GameUpdateLogic.loadState()
+            let localHash = try localHTMLHash(state: state)
+
+            // Migration from the full-ZIP install: if the installed HTML is
+            // exactly the published one, the images are from the same release.
+            if state.htmlSHA == nil {
+                state.htmlSHA = localHash
+            }
+            if state.imgSHA == nil, hasGame, localHash == manifest.html.sha256 {
+                state.imgSHA = manifest.img.sha256
+                state.tag = manifest.game.tag
+                GameUpdateLogic.saveState(state)
+            }
+
+            let plan = GameUpdateLogic.plan(
+                manifest: manifest,
+                state: state,
+                localHTMLSHA: localHash,
+                htmlExists: hasGame
+            )
+            updateAvailable = GameUpdateLogic.needsUpdate(
+                manifest: manifest,
+                state: state,
+                localHTMLSHA: localHash,
+                htmlExists: hasGame
+            )
+            if !plan.isEmpty {
+                updateAvailable = true
+            }
+            installedVersion = state.tag
+            lastCheckedAt = Date()
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
+
             if !silent {
                 status = updateAvailable
-                    ? "Доступна версия \(release.tag_name)."
+                    ? "Доступна версия \(GameUpdateLogic.displayVersion(for: manifest.game.tag))."
                     : "Установлена последняя версия."
             }
         } catch {
@@ -63,6 +134,8 @@ final class GameInstaller: ObservableObject {
             }
         }
     }
+
+    // MARK: - Installation
 
     func installLatest() async {
         guard !isBusy else { return }
@@ -73,202 +146,265 @@ final class GameInstaller: ObservableObject {
         defer { isBusy = false }
 
         do {
-            let release = try await fetchLatestRelease()
-            latestVersion = release.tag_name
+            let manifest = try await fetchManifest()
+            latestVersion = manifest.game.tag
 
-            guard let asset = release.assets.first(where: { $0.name == assetName }),
-                  let url = URL(string: asset.browser_download_url) else {
-                throw InstallError.noAsset
+            var state = GameUpdateLogic.loadState()
+            let localHash = try localHTMLHash(state: state)
+            if state.htmlSHA == nil {
+                state.htmlSHA = localHash
+            }
+            if state.imgSHA == nil, hasGame, localHash == manifest.html.sha256 {
+                state.imgSHA = manifest.img.sha256
             }
 
-            status = "Скачивание \(asset.name)…"
-            let zipURL = try await downloader.download(from: url) { [weak self] value in
-                Task { @MainActor in
-                    self?.progress = value
+            let plan = GameUpdateLogic.plan(
+                manifest: manifest,
+                state: state,
+                localHTMLSHA: localHash,
+                htmlExists: hasGame
+            )
+            if plan.isEmpty {
+                state.tag = manifest.game.tag
+                GameUpdateLogic.saveState(state)
+                installedVersion = state.tag
+                updateAvailable = false
+                progress = 1
+                status = "Установлена последняя версия."
+                return
+            }
+
+            try ensureGameFolder()
+
+            let htmlBytes = Double(plan.html ? (manifest.html.packedSize ?? manifest.html.size) : 0)
+            let imgBytes = Double(plan.img ? manifest.img.size : 0)
+            let totalBytes = max(htmlBytes + imgBytes, 1)
+            var finished: Double = 0
+
+            if plan.html {
+                status = "Скачивание игры…"
+                let zip = try await downloader.download(
+                    from: assetURL(manifest.html.name),
+                    resumeKey: "html"
+                ) { [weak self] value in
+                    Task { @MainActor in
+                        self?.progress = (finished + value * htmlBytes) / totalBytes
+                    }
                 }
+                status = "Распаковка игры…"
+                try installHTMLPack(zip: zip, manifest: manifest)
+                finished += htmlBytes
+                progress = finished / totalBytes
             }
 
-            status = "Распаковка игры…"
-            progress = 0
-            try install(zip: zipURL, version: release.tag_name)
+            if plan.img {
+                status = "Скачивание графики…"
+                let zip = try await downloader.download(
+                    from: assetURL(manifest.img.name),
+                    resumeKey: "img"
+                ) { [weak self] value in
+                    Task { @MainActor in
+                        self?.progress = (finished + value * imgBytes) / totalBytes
+                    }
+                }
+                status = "Распаковка графики…"
+                try installImgPack(zip: zip, manifest: manifest)
+                finished += imgBytes
+                progress = finished / totalBytes
+            }
 
-            installedVersion = release.tag_name
-            UserDefaults.standard.set(release.tag_name, forKey: versionKey)
+            guard hasGame else { throw InstallError.noHTML }
+            state.tag = manifest.game.tag
+            state.htmlSHA = manifest.html.sha256
+            state.imgSHA = manifest.img.sha256
+            GameUpdateLogic.saveState(state)
+
+            installedVersion = state.tag
             updateAvailable = false
+            lastCheckedAt = Date()
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastCheckKey)
             progress = 1
-            status = "Готово: \(release.tag_name)"
+            status = "Готово: \(GameUpdateLogic.displayVersion(for: manifest.game.tag))"
         } catch {
             status = "Ошибка"
             errorMessage = error.localizedDescription
         }
     }
 
-    private func fetchLatestRelease() async throws -> Release {
-        guard let url = URL(string: "https://api.github.com/repos/\(owner)/\(repo)/releases/latest") else {
-            throw InstallError.badURL
-        }
+    // MARK: - Manifest and assets
 
-        var request = URLRequest(url: url)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+    private func fetchManifest() async throws -> GameManifest {
+        var request = URLRequest(
+            url: assetURL("manifest.json"),
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 30
+        )
         request.setValue("DoLPlusLauncher", forHTTPHeaderField: "User-Agent")
-        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw InstallError.releaseNotFound
-        }
-        guard http.statusCode == 200 else {
-            throw InstallError.releaseNotFound
-        }
+        guard let http = response as? HTTPURLResponse else { throw InstallError.manifestUnavailable }
+        guard http.statusCode == 200 else { throw InstallError.manifestUnavailable }
 
-        return try JSONDecoder().decode(Release.self, from: data)
+        do {
+            return try JSONDecoder().decode(GameManifest.self, from: data)
+        } catch {
+            throw InstallError.badManifest
+        }
     }
 
-    private func install(zip: URL, version: String) throws {
+    private func assetURL(_ name: String) -> URL {
+        URL(string: "https://github.com/\(owner)/\(repo)/releases/latest/download/\(name)")!
+    }
+
+    /// The stored hash is trusted; it is recomputed only on migration.
+    private func localHTMLHash(state: GameInstallState) throws -> String? {
+        guard hasGame else { return nil }
+        if let hash = state.htmlSHA {
+            return hash
+        }
+        return try FileDigest.sha256(ofFile: gameHTML)
+    }
+
+    private func ensureGameFolder() throws {
+        let fileManager = FileManager.default
+        if !fileManager.fileExists(atPath: gameFolder.path) {
+            try fileManager.createDirectory(at: gameFolder, withIntermediateDirectories: true)
+        }
+    }
+
+    private func installHTMLPack(zip: URL, manifest: GameManifest) throws {
         let fileManager = FileManager.default
         let temp = fileManager.temporaryDirectory
-            .appendingPathComponent("DoLInstall-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("DoLHtml-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: temp, withIntermediateDirectories: true)
-
         defer {
             try? fileManager.removeItem(at: temp)
             try? fileManager.removeItem(at: zip)
         }
 
         try fileManager.unzipItem(at: zip, to: temp)
-
-        guard let root = findGameRoot(in: temp) else {
-            throw InstallError.noHTML
+        guard let packed = findFile(in: temp, named: manifest.html.path) else {
+            throw InstallError.badPack
         }
 
-        let old = documents.appendingPathComponent("game_old", isDirectory: true)
-        if fileManager.fileExists(atPath: old.path) {
-            try? fileManager.removeItem(at: old)
+        let size = (try? packed.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1
+        guard size == manifest.html.size else { throw InstallError.badPackSize }
+        guard try FileDigest.sha256(ofFile: packed) == manifest.html.sha256 else {
+            throw InstallError.badHash
         }
 
-        if fileManager.fileExists(atPath: gameFolder.path) {
-            try fileManager.moveItem(at: gameFolder, to: old)
+        let backup = temp.appendingPathComponent("previous.html")
+        let target = gameHTML
+        if fileManager.fileExists(atPath: target.path) {
+            try fileManager.moveItem(at: target, to: backup)
         }
-
         do {
-            try fileManager.moveItem(at: root, to: gameFolder)
+            try fileManager.moveItem(at: packed, to: target)
         } catch {
-            if fileManager.fileExists(atPath: old.path),
-               !fileManager.fileExists(atPath: gameFolder.path) {
-                try? fileManager.moveItem(at: old, to: gameFolder)
+            if fileManager.fileExists(atPath: backup.path) {
+                try? fileManager.moveItem(at: backup, to: target)
             }
             throw error
         }
-
-        try? fileManager.removeItem(at: old)
-
-        guard fileManager.fileExists(atPath: gameHTML.path) else {
-            throw InstallError.noHTML
-        }
     }
 
-    private func findGameRoot(in directory: URL) -> URL? {
+    private func installImgPack(zip: URL, manifest: GameManifest) throws {
         let fileManager = FileManager.default
-        guard let enumerator = fileManager.enumerator(
+        let packedSize = (try? zip.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1
+        guard packedSize == manifest.img.size else {
+            try? fileManager.removeItem(at: zip)
+            throw InstallError.badPackSize
+        }
+        guard try FileDigest.sha256(ofFile: zip) == manifest.img.sha256 else {
+            try? fileManager.removeItem(at: zip)
+            throw InstallError.badHash
+        }
+
+        let temp = fileManager.temporaryDirectory
+            .appendingPathComponent("DoLImg-\(UUID().uuidString)", isDirectory: true)
+        try fileManager.createDirectory(at: temp, withIntermediateDirectories: true)
+        defer {
+            try? fileManager.removeItem(at: temp)
+            try? fileManager.removeItem(at: zip)
+        }
+
+        try fileManager.unzipItem(at: zip, to: temp)
+        let unpacked = findDirectory(in: temp, named: "img") ?? temp
+
+        let target = gameFolder.appendingPathComponent("img", isDirectory: true)
+        let old = gameFolder.appendingPathComponent("img_old", isDirectory: true)
+        if fileManager.fileExists(atPath: old.path) {
+            try? fileManager.removeItem(at: old)
+        }
+        if fileManager.fileExists(atPath: target.path) {
+            try fileManager.moveItem(at: target, to: old)
+        }
+        do {
+            try fileManager.moveItem(at: unpacked, to: target)
+        } catch {
+            if fileManager.fileExists(atPath: old.path),
+               !fileManager.fileExists(atPath: target.path) {
+                try? fileManager.moveItem(at: old, to: target)
+            }
+            throw error
+        }
+        try? fileManager.removeItem(at: old)
+    }
+
+    private func findFile(in directory: URL, named name: String) -> URL? {
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return nil
+        }
+        for case let url as URL in enumerator where url.lastPathComponent == name {
+            let isFile = (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
+            if isFile { return url }
+        }
+        return nil
+    }
+
+    private func findDirectory(in directory: URL, named name: String) -> URL? {
+        guard let enumerator = FileManager.default.enumerator(
             at: directory,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [.skipsHiddenFiles]
         ) else {
             return nil
         }
-
-        for case let url as URL in enumerator {
-            if url.lastPathComponent == "DoLPlus_RU.html" {
-                return url.deletingLastPathComponent()
-            }
+        for case let url as URL in enumerator where url.lastPathComponent == name {
+            let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            if isDirectory { return url }
         }
         return nil
     }
 }
 
-private struct Release: Decodable {
-    let tag_name: String
-    let assets: [Asset]
-}
-
-private struct Asset: Decodable {
-    let name: String
-    let browser_download_url: String
-}
-
-private enum InstallError: LocalizedError {
-    case badURL
-    case releaseNotFound
-    case noAsset
+enum InstallError: LocalizedError {
+    case manifestUnavailable
+    case badManifest
+    case badPack
+    case badPackSize
+    case badHash
     case noHTML
 
     var errorDescription: String? {
         switch self {
-        case .badURL:
-            return "Неверный адрес GitHub."
-        case .releaseNotFound:
-            return "Релиз не найден. Проверь, что репозиторий Stalk90/dol-plus-ru существует и в нём есть опубликованный Release."
-        case .noAsset:
-            return "В последнем релизе нет файла DoLPlus_iOS_RU.zip."
+        case .manifestUnavailable:
+            return "Не удалось получить манифест обновления. Проверь соединение и попробуй ещё раз."
+        case .badManifest:
+            return "Манифест обновления повреждён или устарел."
+        case .badPack:
+            return "В архиве игры нет DoLPlus_RU.html."
+        case .badPackSize:
+            return "Размер распакованной игры не совпадает с манифестом."
+        case .badHash:
+            return "Контрольная сумма файла не совпала. Архив повреждён, попробуй скачать ещё раз."
         case .noHTML:
-            return "В архиве не найден DoLPlus_RU.html."
-        }
-    }
-}
-
-private final class FileDownloader: NSObject, URLSessionDownloadDelegate {
-    private var continuation: CheckedContinuation<URL, Error>?
-    private var progressHandler: ((Double) -> Void)?
-
-    private lazy var session: URLSession = {
-        URLSession(configuration: .default, delegate: self, delegateQueue: nil)
-    }()
-
-    func download(from url: URL, progress: @escaping (Double) -> Void) async throws -> URL {
-        try await withCheckedThrowingContinuation { continuation in
-            self.continuation = continuation
-            self.progressHandler = progress
-            session.downloadTask(with: url).resume()
-        }
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didWriteData bytesWritten: Int64,
-        totalBytesWritten: Int64,
-        totalBytesExpectedToWrite: Int64
-    ) {
-        guard totalBytesExpectedToWrite > 0 else { return }
-        let value = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
-        progressHandler?(value)
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didFinishDownloadingTo location: URL
-    ) {
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("DoLDownload-\(UUID().uuidString).zip")
-
-        do {
-            try FileManager.default.moveItem(at: location, to: destination)
-            continuation?.resume(returning: destination)
-        } catch {
-            continuation?.resume(throwing: error)
-        }
-        continuation = nil
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        didCompleteWithError error: Error?
-    ) {
-        if let error, let continuation {
-            continuation.resume(throwing: error)
-            self.continuation = nil
+            return "После установки DoLPlus_RU.html не найден."
         }
     }
 }

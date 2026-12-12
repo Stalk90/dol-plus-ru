@@ -12,7 +12,9 @@
 | Path | Responsibility |
 |---|---|
 | `Sources/DoLPlusLauncherApp.swift` | `@main`, `LauncherView`, `GameVersion`, `AppInfo`, `HelpView` |
-| `Sources/GameInstaller.swift` | GitHub API, download/unpack, install/update, installed version |
+| `Sources/GameInstaller.swift` | manifest download, part installation, update checks and the auto-check timer |
+| `Sources/GameManifest.swift` | manifest/state models, install planning, SHA-256 helpers |
+| `Sources/FileDownloader.swift` | resumable asset downloader |
 | `Sources/GameWebView.swift` | `WebViewStore`, `GameContainerView`, `GameWebView`, `GameScreen`, saves UI, document picker |
 | `Support/Info.plist` | bundle ID, version/build, launch screen, file sharing, fullscreen |
 | `source.json` | SideStore source with app metadata, links and IPA size |
@@ -22,17 +24,33 @@
 
 ## Launcher flow
 
-1. `LauncherView.onAppear` calls `installer.refresh()` and scans
-   `Documents` for folders containing an HTML file.
-2. If no game is installed, `installer.installLatest()` downloads
-   `DoLPlus_iOS_RU.zip` from `releases/latest`, unzips it, finds the folder
-   containing `DoLPlus_RU.html`, and moves it to `Documents/game`.
-3. If a game exists, `installer.checkForUpdate(silent: true)` compares the
-   installed version with the latest release tag/asset.
-4. Selecting a version presents `GameScreen` in a `fullScreenCover`.
+1. `LauncherView.onAppear` calls `installer.refresh()`, scans `Documents` for
+   folders containing an HTML file and starts the auto-check timer.
+2. Every check downloads `manifest.json` from `releases/latest` and compares
+   `game.tag`, `html.sha256` and `img.sha256` with the installed state.
+3. If no game is installed, `installer.installLatest()` downloads the HTML pack
+   and the image pack, verifies their SHA-256, unpacks them into
+   `Documents/game` and stores the installed hashes.
+4. Later updates download only the parts whose hashes changed: a text-only
+   release ships an ~11 MB HTML pack, an unchanged image pack is skipped.
+5. Checks run on launch, when the app becomes active and every 15 minutes
+   while it stays open; the launcher throttles them to once per 10 minutes.
+6. Selecting a version presents `GameScreen` in a `fullScreenCover`; its menu
+   also offers a manual update check.
 
-`GameInstaller` uses the GitHub REST API and stores the installed game version
-in `UserDefaults["installedGameVersion"]`.
+`GameInstaller` stores `GameInstallState` (tag + HTML/image hashes) in
+`UserDefaults["installedGameState"]`. Legacy installs are migrated by hashing
+the installed HTML once; when it matches the published manifest, the image hash
+is adopted without a re-download.
+
+Assets in the `v1` release:
+
+| Asset | Purpose |
+|---|---|
+| `manifest.json` | versions, sizes and SHA-256 for both parts |
+| `DoLPlus_RU_html.zip` | deflated single-file HTML archive (~11 MB) |
+| `DoLPlus_img.zip` | stored `img/` tree (~130 MB, only when art changes) |
+| `DoLPlus_iOS_RU.zip` | legacy full package kept for launcher ≤ 1.9.1 |
 
 ## Game screen
 

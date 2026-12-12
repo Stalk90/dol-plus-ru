@@ -18,8 +18,9 @@ changes or the user needs them. Do not treat them as the source of truth.
 
 ## Invariants (do not break)
 
-- Release asset names: `DoLPlusLauncher.ipa`, `DoLPlus_iOS_RU.zip`,
-  `checksums.txt`.
+- Release asset names: `DoLPlusLauncher.ipa`, `DoLPlus_iOS_RU.zip`
+  (legacy full package), `manifest.json`, `DoLPlus_RU_html.zip`,
+  `DoLPlus_img.zip`, `checksums.txt`.
 - Permanent URLs: `releases/latest/download/<asset>`.
 - SideStore source raw URL:
   `https://raw.githubusercontent.com/Stalk90/dol-plus-ru/QoL-apps/source.json`.

@@ -35,6 +35,7 @@ struct LauncherView: View {
     @State private var selected: GameVersion?
     @State private var showingHelp = false
     @StateObject private var installer = GameInstaller()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationView {
@@ -119,10 +120,24 @@ struct LauncherView: View {
                             .foregroundColor(.red)
                     }
 
-                    if installer.updateAvailable, let latest = installer.latestVersion {
-                        Text("Доступна версия \(latest).")
-                            .font(.footnote)
-                            .foregroundColor(.orange)
+                    if installer.updateAvailable, let latest = installer.latestDisplayVersion {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Доступна версия \(latest).")
+                                .font(.footnote)
+                                .foregroundColor(.orange)
+                            Button {
+                                Task { await installer.installLatest() }
+                            } label: {
+                                Label("Скачать обновление", systemImage: "arrow.down.circle")
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+
+                    if let checked = installer.lastCheckedAt, !installer.isBusy {
+                        Text("Проверено: \(Self.checkedFormatter.string(from: checked))")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
                     }
                 }
 
@@ -158,6 +173,7 @@ struct LauncherView: View {
         .onAppear {
             installer.refresh()
             scan()
+            installer.startAutoCheck()
             Task {
                 if !installer.hasGame {
                     await installer.installLatest()
@@ -166,16 +182,31 @@ struct LauncherView: View {
                 }
             }
         }
+        .onChange(of: scenePhase) { phase in
+            switch phase {
+            case .active:
+                installer.startAutoCheck()
+                Task { await installer.checkForUpdate(silent: true) }
+            default:
+                installer.stopAutoCheck()
+            }
+        }
         .onChange(of: installer.installedVersion) { _ in
             scan()
         }
         .fullScreenCover(item: $selected) { version in
-            GameScreen(version: version)
+            GameScreen(version: version, installer: installer)
         }
         .sheet(isPresented: $showingHelp) {
             HelpView()
         }
     }
+
+    private static let checkedFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
 
     private func scan() {
         let fm = FileManager.default
@@ -205,7 +236,7 @@ struct LauncherView: View {
                             let installed = UserDefaults.standard.string(forKey: "installedGameVersion")
                             let title: String
                             if item.lastPathComponent == "game", let installed {
-                                title = "Игра \(installed)"
+                                title = "Игра \(GameUpdateLogic.displayVersion(for: installed))"
                             } else {
                                 title = item.lastPathComponent
                             }

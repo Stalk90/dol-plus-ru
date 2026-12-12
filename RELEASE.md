@@ -21,7 +21,7 @@ This performs the full flow:
 6. triggers `build-ios.yml` and waits for it;
 7. downloads `DoLPlusLauncher-ipa`, verifies the embedded Info.plist;
 8. uploads the IPA to release `v1` with `--clobber`;
-9. uploads `checksums.txt` (SHA-256 of IPA and game ZIP);
+9. uploads `checksums.txt` (SHA-256 of IPA, game ZIP, manifest and packs);
 10. writes the real IPA size into `source.json`, commits and pushes;
 11. runs `scripts/verify_release.py` and prints the permanent links.
 
@@ -41,8 +41,24 @@ commit or stash first.
 8. verify the IPA plist (`CFBundleShortVersionString`, `CFBundleVersion`);
 9. `gh release upload v1 <ipa> --repo Stalk90/dol-plus-ru --clobber`;
 10. update `source.json` `size` in both places and push;
-11. upload `checksums.txt` with the IPA and game ZIP digests;
+11. upload `checksums.txt` with the IPA, game ZIP, manifest and pack digests;
 12. run `python scripts/verify_release.py`.
+
+## Game package release (split assets)
+
+The game assets are built in `E:\dol+` and uploaded to the same `v1` release:
+
+```powershell
+cd E:\dol+
+python final_build.py         # rebuild the HTML
+python make_ios_zip.py        # legacy full ZIP for launcher <= 1.9.1
+python build_game_packs.py --upload   # manifest + html pack + img pack
+python tools\verify_artifacts.py
+```
+
+`manifest.json` is the contract with the launcher: bumping the game must update
+`html.sha256` (and `img.sha256` when art changed) or the app will keep
+reporting an update. Launcher code only trusts hashes from the manifest.
 
 ## Dry runs and tests
 
@@ -66,7 +82,9 @@ ruff check scripts tests              # lint
 ## Invariants
 
 - Latest release tag: `v1` (permanent links depend on it).
-- Asset names: `DoLPlusLauncher.ipa`, `DoLPlus_iOS_RU.zip`, `checksums.txt`.
+- Asset names: `DoLPlusLauncher.ipa`, `DoLPlus_iOS_RU.zip` (legacy full
+  package), `manifest.json`, `DoLPlus_RU_html.zip`, `DoLPlus_img.zip`,
+  `checksums.txt`.
 - `source.json` `apps[0].size` (and `versions[0].size`) equals the IPA size.
 - `source.json` `version` equals `version.json` app version.
 - Bundle ID `com.stalker.dolplusru` and game path

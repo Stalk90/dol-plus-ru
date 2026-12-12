@@ -3,6 +3,17 @@
 All user-visible changes to the DoL+ RU launcher. Dates are UTC.
 Version format: app version (build) — game version/build.
 
+## Unreleased — incremental game updates
+- The game package is split into `DoLPlus_RU_html.zip` (~11 MB) and
+  `DoLPlus_img.zip` (~130 MB) with `manifest.json`; the launcher downloads only
+  the parts whose SHA-256 changed. The legacy full ZIP stays for older apps.
+- Updates resume after a dropped connection instead of restarting.
+- Automatic update check: on launch, on return to foreground and every
+  15 minutes while the app is open (throttled to once per 10 minutes); the
+  in-game menu also has a manual check.
+- Installed hashes are stored in `UserDefaults["installedGameState"]`;
+  legacy installs migrate without re-downloading.
+
 ## Unreleased — tooling
 - Python tests (pytest) and lint (ruff) in CI.
 - Swift unit tests for version formatting and zoom/layout math.

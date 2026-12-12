@@ -41,7 +41,9 @@ https://raw.githubusercontent.com/Stalk90/dol-plus-ru/QoL-apps/source.json
 ```
 Sources/
   DoLPlusLauncherApp.swift   launcher UI, version display, Help screen
-  GameInstaller.swift        GitHub API, ZIP download, unpacking, updates
+  GameInstaller.swift        manifest download, part installation, update checks
+  GameManifest.swift         manifest models, install planning, SHA-256 helpers
+  FileDownloader.swift       resumable asset downloads
   GameWebView.swift          WKWebView, zoom container, saves menu
 Support/
   Info.plist                 bundle settings, file sharing
@@ -74,7 +76,14 @@ xcodebuild -project DoLPlusLauncher.xcodeproj -scheme DoLPlusLauncher \
 1. Download `DoLPlusLauncher.ipa` to the iPhone.
 2. Open SideStore → My Apps → `+` and choose the IPA, or import it in iLoader.
 3. Trust the certificate if iOS asks.
-4. Launch the app once; it downloads the game (~199 MB).
+4. Launch the app once; it downloads the game (~11 MB HTML pack and the
+   ~130 MB image pack on the first run).
+5. Later updates download only the parts that changed, so a translation-only
+   release is about 11 MB.
+
+The launcher checks for game updates on launch, when the app becomes active
+and every 15 minutes while it stays open. The in-game menu also has a manual
+"Проверить обновление" item.
 
 Installing a new IPA over the old one keeps the app container, so game saves
 remain.

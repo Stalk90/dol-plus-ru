@@ -43,6 +43,9 @@ WORKFLOW = "build-ios.yml"
 ARTIFACT = "DoLPlusLauncher-ipa"
 IPA_NAME = "DoLPlusLauncher.ipa"
 GAME_ZIP_NAME = "DoLPlus_iOS_RU.zip"
+MANIFEST_NAME = "manifest.json"
+HTML_PACK_NAME = "DoLPlus_RU_html.zip"
+IMG_PACK_NAME = "DoLPlus_img.zip"
 CHECKSUMS_NAME = "checksums.txt"
 
 
@@ -333,6 +336,10 @@ def main() -> int:
         checksums = f"{ipa_sha}  {IPA_NAME}\n"
         if zip_sha and len(zip_sha) == 64:
             checksums += f"{zip_sha}  {GAME_ZIP_NAME}\n"
+        for name in (MANIFEST_NAME, HTML_PACK_NAME, IMG_PACK_NAME):
+            digest = str(assets.get(name, {}).get("digest", "")).split(":")[-1]
+            if digest and len(digest) == 64:
+                checksums += f"{digest}  {name}\n"
         checksums_file = temporary_path / CHECKSUMS_NAME
         checksums_file.write_text(checksums, encoding="ascii")
         run(

@@ -173,6 +173,7 @@ struct GameWebView: UIViewRepresentable {
 
 struct GameScreen: View {
     let version: GameVersion
+    @ObservedObject var installer: GameInstaller
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var store = WebViewStore()
@@ -229,6 +230,22 @@ struct GameScreen: View {
                     showingImporter = true
                 } label: {
                     Label("Импорт из файла…", systemImage: "doc.badge.arrow.up")
+                }
+
+                Divider()
+
+                Button {
+                    Task { await installer.checkForUpdate(force: true) }
+                } label: {
+                    Label("Проверить обновление", systemImage: "cloud")
+                }
+
+                if installer.updateAvailable, let latest = installer.latestDisplayVersion {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Label("Доступно обновление: \(latest)", systemImage: "arrow.down.circle")
+                    }
                 }
 
                 Divider()

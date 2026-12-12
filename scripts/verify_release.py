@@ -41,6 +41,9 @@ API = f"https://api.github.com/repos/{REPO}"
 RAW_SOURCE = f"https://raw.githubusercontent.com/{REPO}/QoL-apps/source.json"
 IPA_NAME = "DoLPlusLauncher.ipa"
 GAME_ZIP_NAME = "DoLPlus_iOS_RU.zip"
+MANIFEST_NAME = "manifest.json"
+HTML_PACK_NAME = "DoLPlus_RU_html.zip"
+IMG_PACK_NAME = "DoLPlus_img.zip"
 CHECKSUMS_NAME = "checksums.txt"
 
 TOKEN = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
@@ -265,6 +268,51 @@ def main() -> int:
                 errors.append(f"cannot read IPA metadata: {exc}")
     except Exception as exc:  # noqa: BLE001
         errors.append(f"cannot verify assets: {exc}")
+
+    manifest_asset = assets.get(MANIFEST_NAME)
+    if manifest_asset is None:
+        warnings.append(
+            f"latest release has no {MANIFEST_NAME} yet (split update package not published)"
+        )
+    else:
+        try:
+            with tempfile.TemporaryDirectory() as temporary:
+                manifest_file = Path(temporary) / MANIFEST_NAME
+                download_asset(manifest_asset, manifest_file)
+                manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+
+                game_meta = manifest.get("game", {})
+                expected_game = version.get("game", {})
+                if str(game_meta.get("version")) != str(expected_game.get("version")):
+                    errors.append(
+                        f"manifest game version {game_meta.get('version')!r} "
+                        f"!= version.json {expected_game.get('version')!r}"
+                    )
+                if int(game_meta.get("build", -1)) != int(expected_game.get("build", -2)):
+                    errors.append(
+                        f"manifest game build {game_meta.get('build')!r} "
+                        f"!= version.json {expected_game.get('build')!r}"
+                    )
+
+                for key, name, field in (
+                    ("html", HTML_PACK_NAME, "packSha256"),
+                    ("img", IMG_PACK_NAME, "sha256"),
+                ):
+                    asset = assets.get(name)
+                    if not asset:
+                        errors.append(f"release is missing {name}")
+                        continue
+                    digest = str(asset.get("digest", "")).lower()
+                    if digest.startswith("sha256:"):
+                        digest = digest.split(":", 1)[1]
+                    declared = str(manifest.get(key, {}).get(field, "")).lower()
+                    if digest and declared and digest != declared:
+                        errors.append(f"{name}: release digest != manifest {key}.{field}")
+                    published = checksums.get(name)
+                    if published and digest and published != digest:
+                        errors.append(f"{name}: checksums.txt digest != release digest")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"cannot verify manifest: {exc}")
 
     try:
 
