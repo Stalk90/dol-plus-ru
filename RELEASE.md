@@ -51,10 +51,21 @@ The game assets are built in `E:\dol+` and uploaded to the same `v1` release:
 ```powershell
 cd E:\dol+
 python final_build.py         # rebuild the HTML
+copy D:\Games\DoLPlus\game\DoLPlus_0.5.12.11.html `
+     D:\Games\DoLPlus\game\iPhone_package\DoLPlus_iOS\DoLPlus_RU.html
 python make_ios_zip.py        # legacy full ZIP for launcher <= 1.9.1
-python build_game_packs.py --upload   # manifest + html pack + img pack
+python build_game_packs.py --upload   # manifest + html pack + img pack + chunks
+gh release upload v1 <new DoLPlus_iOS_RU.zip> --repo Stalk90/dol-plus-ru --clobber
+python tools\update_artifacts.py
 python tools\verify_artifacts.py
 ```
+
+After a game-only release, refresh `checksums.txt` in the `v1` release with the
+current asset digests (IPA, `DoLPlus_iOS_RU.zip`, `manifest.json`,
+`DoLPlus_RU_html.zip`, `DoLPlus_img.zip`, `html-chunks.json`), otherwise
+`verify_artifacts.py` fails on the old game ZIP hash. Update `paths.json`
+(`game.build`, `game.zip`), the launcher `version.json` (`game.build`) and
+`CURRENT.md`/`README` numbers in the same change.
 
 `manifest.json` is the contract with the launcher: bumping the game must update
 `html.sha256` (and `img.sha256` when art changed) or the app will keep
