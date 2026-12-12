@@ -8,6 +8,9 @@ Version format: app version (build) — game version/build.
 - Swift unit tests for version formatting and zoom/layout math.
 - `release.py --simulate` for a safe dry run of version updates.
 - Cold-start guide and bootstrap/check-all commands in the workspace.
+- CI moved to `macos-15`, actions pinned, SwiftPM cache enabled.
+- Data index/check and a local browser preview for the packaged game.
+- `CURRENT.md` / `HISTORY.md` split; English docs remain canonical.
 
 ## 1.9.1 (12) — 2026-12-11
 - Tooling-only rebuild: standardized docs, single version source, release

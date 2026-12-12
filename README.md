@@ -60,7 +60,8 @@ docs/ai/                     English canonical documentation for the agent
 ## Build locally
 
 The IPA is built by GitHub Actions (`.github/workflows/build-ios.yml`) on a
-macOS runner with XcodeGen. Manual build:
+`macos-15` runner with XcodeGen and a SwiftPM cache. Unit tests run in
+`.github/workflows/test-ios.yml`. Manual build:
 
 ```bash
 xcodegen generate
