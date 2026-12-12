@@ -44,6 +44,7 @@ GAME_ZIP_NAME = "DoLPlus_iOS_RU.zip"
 MANIFEST_NAME = "manifest.json"
 HTML_PACK_NAME = "DoLPlus_RU_html.zip"
 IMG_PACK_NAME = "DoLPlus_img.zip"
+CHUNK_LIST_NAME = "html-chunks.json"
 CHECKSUMS_NAME = "checksums.txt"
 
 TOKEN = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
@@ -311,6 +312,24 @@ def main() -> int:
                     published = checksums.get(name)
                     if published and digest and published != digest:
                         errors.append(f"{name}: checksums.txt digest != release digest")
+
+                chunk_asset = assets.get(CHUNK_LIST_NAME)
+                if not chunk_asset:
+                    warnings.append(
+                        f"release has no {CHUNK_LIST_NAME}; chunked updates fall back to the HTML pack"
+                    )
+                else:
+                    digest = str(chunk_asset.get("digest", "")).lower()
+                    if digest.startswith("sha256:"):
+                        digest = digest.split(":", 1)[1]
+                    declared = str(
+                        (manifest.get("html", {}) or {}).get("chunkList", {}).get("sha256", "")
+                    ).lower()
+                    if digest and declared and digest != declared:
+                        errors.append(f"{CHUNK_LIST_NAME}: release digest != manifest html.chunkList.sha256")
+                    published = checksums.get(CHUNK_LIST_NAME)
+                    if published and digest and published != digest:
+                        errors.append(f"{CHUNK_LIST_NAME}: checksums.txt digest != release digest")
         except Exception as exc:  # noqa: BLE001
             errors.append(f"cannot verify manifest: {exc}")
 
