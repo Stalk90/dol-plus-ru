@@ -9,7 +9,8 @@ Version format: app version (build) — game version/build.
 - `release.py --simulate` for a safe dry run of version updates.
 - Cold-start guide and bootstrap/check-all commands in the workspace.
 - CI moved to `macos-15`, actions pinned, SwiftPM cache enabled.
-- Data index/check and a local browser preview for the packaged game.
+- Data split: active `.txt` in `data/`, historical dumps in `docs/reference/`,
+  with reference checks; local browser preview for the packaged game.
 - `CURRENT.md` / `HISTORY.md` split; English docs remain canonical.
 
 ## 1.9.1 (12) — 2026-12-11
