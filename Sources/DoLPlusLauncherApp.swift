@@ -102,7 +102,7 @@ struct LauncherView: View {
                         }
 
                         Button {
-                            Task { await installer.checkForUpdate() }
+                            Task { await installer.checkForUpdate(force: true) }
                         } label: {
                             Label("Проверить обновление", systemImage: "cloud")
                         }
