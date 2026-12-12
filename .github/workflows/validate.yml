@@ -1,0 +1,51 @@
+name: Validate metadata
+
+on:
+  push:
+    branches: [QoL-apps]
+    paths:
+      - version.json
+      - source.json
+      - Support/Info.plist
+      - scripts/**
+      - Tests/**
+      - requirements-dev.txt
+      - pyproject.toml
+      - .github/workflows/validate.yml
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install dev dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Lint scripts
+        run: ruff check scripts Tests
+      - name: Compile scripts
+        run: python -m py_compile scripts/*.py
+      - name: Run Python tests
+        run: python -m pytest
+      - name: Check version consistency
+        run: python scripts/check_versions.py
+      - name: Check documentation layout
+        run: python scripts/check_docs.py
+      - name: Validate JSON files
+        run: |
+          python - <<'PY'
+          import json
+          for path in ("version.json", "source.json"):
+              with open(path, encoding="utf-8") as handle:
+                  json.load(handle)
+              print(f"{path}: valid JSON")
+          PY
