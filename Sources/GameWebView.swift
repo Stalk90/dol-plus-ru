@@ -13,6 +13,10 @@ final class WebViewStore: ObservableObject {
     static let maxZoom: CGFloat = 1.0
     static let zoomKey = "gameZoomScale"
 
+    static func clampZoom(_ value: CGFloat) -> CGFloat {
+        min(max(value, minZoom), maxZoom)
+    }
+
     init() {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
@@ -37,12 +41,12 @@ final class WebViewStore: ObservableObject {
         guard value >= Double(Self.minZoom), value <= Double(Self.maxZoom), value > 0 else {
             return Self.defaultZoom
         }
-        return CGFloat(value)
+        return Self.clampZoom(CGFloat(value))
     }
 
     /// Applies the zoom and remembers it for the next launch.
     func applyZoom(_ raw: CGFloat) {
-        let scale = min(max(raw, Self.minZoom), Self.maxZoom)
+        let scale = Self.clampZoom(raw)
         UserDefaults.standard.set(Double(scale), forKey: Self.zoomKey)
         container?.setZoom(scale)
     }
@@ -52,7 +56,7 @@ final class WebViewStore: ObservableObject {
     }
 
     func saveZoom(_ raw: CGFloat) {
-        let scale = min(max(raw, Self.minZoom), Self.maxZoom)
+        let scale = Self.clampZoom(raw)
         UserDefaults.standard.set(Double(scale), forKey: Self.zoomKey)
     }
 }
@@ -81,18 +85,23 @@ final class GameContainerView: UIView {
     }
 
     func setZoom(_ value: CGFloat) {
-        let clamped = min(max(value, WebViewStore.minZoom), WebViewStore.maxZoom)
+        let clamped = WebViewStore.clampZoom(value)
         guard abs(clamped - zoom) > 0.0001 else { return }
         zoom = clamped
         setNeedsLayout()
         layoutIfNeeded()
     }
 
+    static func layoutSize(for bounds: CGSize, zoom: CGFloat) -> CGSize {
+        let scale = max(zoom, 0.0001)
+        return CGSize(width: bounds.width / scale, height: bounds.height / scale)
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else { return }
 
-        let layoutSize = CGSize(width: bounds.width / zoom, height: bounds.height / zoom)
+        let layoutSize = Self.layoutSize(for: bounds.size, zoom: zoom)
         webView.transform = .identity
         webView.layer.anchorPoint = CGPoint(x: 0, y: 0)
         webView.layer.position = .zero

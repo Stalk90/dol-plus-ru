@@ -44,6 +44,17 @@ commit or stash first.
 11. upload `checksums.txt` with the IPA and game ZIP digests;
 12. run `python scripts/verify_release.py`.
 
+## Dry runs and tests
+
+```bash
+python scripts/release.py --dry-run   # print the next version
+python scripts/release.py --simulate  # update a temp copy and verify all files
+python -m pytest                      # Python tests
+ruff check scripts tests              # lint
+```
+
+`--simulate` does not touch the repository, GitHub or the release.
+
 ## Versioning rules
 
 - `app.version` — `MAJOR.MINOR.PATCH`; `app.build` always increments.

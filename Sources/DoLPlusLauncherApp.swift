@@ -19,9 +19,14 @@ struct GameVersion: Identifiable, Hashable {
 enum AppInfo {
     static var version: String {
         let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "\(version) (\(build))"
+        return formatted(
+            version: info?["CFBundleShortVersionString"] as? String,
+            build: info?["CFBundleVersion"] as? String
+        )
+    }
+
+    static func formatted(version: String?, build: String?) -> String {
+        "\(version ?? "?") (\(build ?? "?"))"
     }
 }
 

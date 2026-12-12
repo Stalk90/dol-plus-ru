@@ -1,0 +1,53 @@
+name: Test iOS logic
+
+on:
+  push:
+    branches: [QoL-apps]
+    paths:
+      - Sources/**
+      - Tests/**
+      - project.yml
+      - .github/workflows/test-ios.yml
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Pick an available iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+data = json.load(sys.stdin)["devices"]
+for runtime, devices in data.items():
+    if "iOS" not in runtime:
+        continue
+    for device in devices:
+        if device.get("isAvailable") and device["name"].startswith("iPhone"):
+            print(device["udid"])
+            sys.exit(0)
+sys.exit(1)
+')
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+      - name: Run unit tests
+        run: |
+          xcodebuild test \
+            -project DoLPlusLauncher.xcodeproj \
+            -scheme DoLPlusLauncher \
+            -destination "id=$SIM_UDID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO

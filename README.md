@@ -47,8 +47,10 @@ Support/
   Info.plist                 bundle settings, file sharing
 scripts/
   check_versions.py          local version consistency check
+  check_docs.py              documentation layout check
   verify_release.py          release freshness/authenticity check
-  release.py                 one-command release
+  release.py                 one-command release (with --simulate)
+tests/                       Python tests for versioning/release parsing
 version.json                 single source of truth for app/game versions
 source.json                  SideStore source
 QA.md                        Russian troubleshooting (user-facing)

@@ -8,6 +8,9 @@ on:
       - source.json
       - Support/Info.plist
       - scripts/**
+      - tests/**
+      - requirements-dev.txt
+      - pyproject.toml
       - .github/workflows/validate.yml
   pull_request:
   workflow_dispatch:
@@ -23,8 +26,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install dev dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Lint scripts
+        run: ruff check scripts tests
       - name: Compile scripts
         run: python -m py_compile scripts/*.py
+      - name: Run Python tests
+        run: python -m pytest
       - name: Check version consistency
         run: python scripts/check_versions.py
       - name: Check documentation layout

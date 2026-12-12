@@ -8,7 +8,7 @@ cross-links, not full translation sync.
 from __future__ import annotations
 
 import json
-import sys
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +22,21 @@ REQUIRED_ENGLISH = (
     "docs/ai/TROUBLESHOOTING.md",
 )
 REQUIRED_RUSSIAN = ("README.ru.md", "QA.md")
+
+
+def last_commit_timestamp(relative: str) -> int | None:
+    try:
+        result = subprocess.run(
+            ["git", "log", "-1", "--format=%ct", "--", relative],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    value = (result.stdout or "").strip()
+    return int(value) if value.isdigit() else None
 
 
 def main() -> int:
@@ -42,6 +57,22 @@ def main() -> int:
         text = (ROOT / "README.ru.md").read_text(encoding="utf-8")
         if "README.md" not in text:
             errors.append("README.ru.md must link to README.md")
+    if (ROOT / "AGENTS.md").is_file():
+        text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        if "COLD_START.md" not in text:
+            errors.append("AGENTS.md must link to docs/ai/COLD_START.md")
+
+    warnings: list[str] = []
+    for english, russian in (
+        ("docs/ai/TROUBLESHOOTING.md", "QA.md"),
+        ("README.md", "README.ru.md"),
+    ):
+        english_ts = last_commit_timestamp(english)
+        russian_ts = last_commit_timestamp(russian)
+        if english_ts and russian_ts and english_ts > russian_ts:
+            warnings.append(
+                f"{russian} is older than {english}; update the Russian copy when user-facing content changed"
+            )
 
     version_path = ROOT / "version.json"
     if version_path.is_file() and (ROOT / "README.md").is_file():
@@ -58,6 +89,9 @@ def main() -> int:
         for error in errors:
             print(f"  - {error}")
         return 1
+
+    for warning in warnings:
+        print(f"WARN: {warning}")
 
     print("Docs check: OK (English canonical docs and Russian copies present)")
     return 0

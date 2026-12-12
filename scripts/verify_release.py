@@ -26,7 +26,6 @@ import plistlib
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import urllib.error
 import urllib.request
@@ -268,7 +267,6 @@ def main() -> int:
         errors.append(f"cannot verify assets: {exc}")
 
     try:
-        import time
 
         raw_text = raw_source_text()
         raw_source = json.loads(raw_text)

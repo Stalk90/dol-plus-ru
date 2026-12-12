@@ -41,6 +41,9 @@ changes or the user needs them. Do not treat them as the source of truth.
 
 ```bash
 python scripts/check_versions.py          # local consistency
+python -m pytest                          # Python tests
+ruff check scripts tests                  # lint
+python scripts/release.py --simulate      # version/source update dry run
 python scripts/release.py                 # full release (patch by default)
 python scripts/verify_release.py          # freshness + authenticity
 ```
@@ -49,7 +52,8 @@ CI:
 
 - `.github/workflows/build-ios.yml` — IPA build on `macos-15-intel`
   (artifact `DoLPlusLauncher-ipa`).
-- `.github/workflows/validate.yml` — metadata checks on push/PR.
+- `.github/workflows/test-ios.yml` — Swift unit tests on `macos-15`.
+- `.github/workflows/validate.yml` — metadata, lint and Python tests.
 - `.github/workflows/healthcheck.yml` — daily verification of the published
   release, digests, versions and permanent links.
 
@@ -80,7 +84,9 @@ persisted in `UserDefaults["gameZoomScale"]`.
 ## Verification before finishing
 
 1. `python scripts/check_versions.py` passes.
-2. `python -m py_compile scripts/*.py` passes.
+2. `python -m pytest` passes; `ruff check scripts tests` is clean.
 3. If UI/zoom changed, describe the manual device check (portrait,
    landscape, pinch, menu 50–110%, save dialog).
 4. If a release was made, `python scripts/verify_release.py` passes.
+5. `python scripts/release.py --simulate` updates all version files in a
+   temp copy without touching the repository.

@@ -34,6 +34,23 @@ targets:
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGN_IDENTITY: ""
 
+  DoLPlusLauncherTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: DoLPlusLauncher
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stalker.dolplusru.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/DoLPlusLauncher.app/DoLPlusLauncher"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+
 schemes:
   DoLPlusLauncher:
     build:
@@ -41,5 +58,9 @@ schemes:
         DoLPlusLauncher: all
     run:
       config: Release
+    test:
+      config: Debug
+      targets:
+        - DoLPlusLauncherTests
     archive:
       config: Release

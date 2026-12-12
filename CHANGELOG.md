@@ -3,6 +3,12 @@
 All user-visible changes to the DoL+ RU launcher. Dates are UTC.
 Version format: app version (build) — game version/build.
 
+## Unreleased — tooling
+- Python tests (pytest) and lint (ruff) in CI.
+- Swift unit tests for version formatting and zoom/layout math.
+- `release.py --simulate` for a safe dry run of version updates.
+- Cold-start guide and bootstrap/check-all commands in the workspace.
+
 ## 1.9.1 (12) — 2026-12-11
 - Tooling-only rebuild: standardized docs, single version source, release
   automation and daily authenticity/freshness checks. No gameplay changes.

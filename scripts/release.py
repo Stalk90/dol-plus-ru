@@ -189,6 +189,46 @@ def release_assets() -> dict:
     return {asset["name"]: asset for asset in json.loads(raw)["assets"]}
 
 
+def simulate(args: argparse.Namespace) -> int:
+    """Exercise the version/source updates in a temporary copy."""
+    global ROOT
+    original_root = ROOT
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        (root / "Support").mkdir()
+        for relative in ("version.json", "source.json", "README.md", "project.yml"):
+            shutil.copy2(original_root / relative, root / relative)
+        shutil.copy2(original_root / "Support" / "Info.plist", root / "Support" / "Info.plist")
+
+        ROOT = root
+        try:
+            version = read_json(root / "version.json")
+            version["app"]["version"], version["app"]["build"] = bump_version(args, version)
+            version["releasedAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            write_json(root / "version.json", version)
+
+            app_version = str(version["app"]["version"])
+            app_build = int(version["app"]["build"])
+            update_info_plist(app_version, app_build)
+            update_source(app_version, version["releasedAt"])
+            update_readme(app_version, app_build)
+
+            info = plistlib.loads((root / "Support" / "Info.plist").read_bytes())
+            source = read_json(root / "source.json")
+            readme = (root / "README.md").read_text(encoding="utf-8")
+            assert info["CFBundleShortVersionString"] == app_version
+            assert str(info["CFBundleVersion"]) == str(app_build)
+            assert source["apps"][0]["version"] == app_version
+            assert source["apps"][0]["versions"][0]["version"] == app_version
+            assert f"**{app_version} (build {app_build})**" in readme
+        finally:
+            ROOT = original_root
+
+    print(f"Simulation OK: {app_version} (build {app_build})")
+    print("Updated in temp copy: version.json, Support/Info.plist, source.json, README.md")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Release DoL+ RU launcher")
     parser.add_argument(
@@ -204,16 +244,24 @@ def main() -> int:
     parser.add_argument(
         "--dry-run", action="store_true", help="show the next version and exit"
     )
+    parser.add_argument(
+        "--simulate",
+        action="store_true",
+        help="run the version/source updates in a temp copy and exit",
+    )
     args = parser.parse_args()
-
-    if shutil.which("gh") is None:
-        raise SystemExit("gh CLI is required")
 
     if args.dry_run:
         planned = read_json(ROOT / "version.json")
         version, build = bump_version(args, planned)
         print(f"Next release: {version} (build {build})")
         return 0
+
+    if args.simulate:
+        return simulate(args)
+
+    if shutil.which("gh") is None:
+        raise SystemExit("gh CLI is required")
 
     if run(["git", "status", "--porcelain"], capture=True) != "":
         raise SystemExit("working tree is dirty; commit or stash changes first")
