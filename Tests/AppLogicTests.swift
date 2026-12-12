@@ -31,6 +31,13 @@ final class AppLogicTests: XCTestCase {
         XCTAssertGreaterThan(scaled.width, 0)
     }
 
+    func testTopInsetClearsDynamicIsland() {
+        XCTAssertEqual(GameContainerView.topInset(safeAreaTop: 59), 50.15, accuracy: 0.01)
+        XCTAssertEqual(GameContainerView.topInset(safeAreaTop: 59, factor: 1), 59, accuracy: 0.01)
+        XCTAssertEqual(GameContainerView.topInset(safeAreaTop: 0), 0, accuracy: 0.01)
+        XCTAssertEqual(GameContainerView.topInset(safeAreaTop: 59, factor: 2), 59, accuracy: 0.01)
+    }
+
     // MARK: - Update manifest
 
     static let manifestJSON = """

@@ -68,6 +68,11 @@ final class GameContainerView: UIView {
     let webView: WKWebView
     var onZoomChanged: ((CGFloat) -> Void)?
 
+    /// Fraction of the top safe area kept as a black frame above the page so
+    /// text never runs under the Dynamic Island. 1.0 = full safe area (well
+    /// below the island), 0 = no inset.
+    static let topInsetFactor: CGFloat = 0.85
+
     private(set) var zoom: CGFloat = 1.0
     private var pinchStartZoom: CGFloat = 1.0
 
@@ -82,6 +87,15 @@ final class GameContainerView: UIView {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    static func topInset(safeAreaTop: CGFloat, factor: CGFloat = topInsetFactor) -> CGFloat {
+        max(0, safeAreaTop * min(max(factor, 0), 1))
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        setNeedsLayout()
     }
 
     func setZoom(_ value: CGFloat) {
@@ -101,10 +115,12 @@ final class GameContainerView: UIView {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else { return }
 
-        let layoutSize = Self.layoutSize(for: bounds.size, zoom: zoom)
+        let inset = Self.topInset(safeAreaTop: safeAreaInsets.top)
+        let available = CGSize(width: bounds.width, height: max(bounds.height - inset, 1))
+        let layoutSize = Self.layoutSize(for: available, zoom: zoom)
         webView.transform = .identity
         webView.layer.anchorPoint = CGPoint(x: 0, y: 0)
-        webView.layer.position = .zero
+        webView.layer.position = CGPoint(x: 0, y: inset)
         webView.bounds = CGRect(origin: .zero, size: layoutSize)
         webView.transform = CGAffineTransform(scaleX: zoom, y: zoom)
     }
