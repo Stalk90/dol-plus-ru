@@ -145,3 +145,11 @@ fails CI if they do.
 - Markdown links in the top-level `description` (SideStore "About") and in the
   app/version descriptions;
 - permanent `downloadURL` ending with `/DoLPlusLauncher.ipa`.
+
+## Launcher self-update (planned)
+
+The launcher updates the game from the manifest, but cannot install a new
+build of itself: the bundle is read-only and iOS has no self-install API.
+The plan is a version check against `source.json` plus a button that hands
+the IPA to SideStore/AltStore by URL scheme. Full design, constraints and
+acceptance criteria: `docs/ai/APP_SELF_UPDATE.md`.
