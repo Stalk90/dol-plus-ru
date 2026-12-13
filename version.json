@@ -1,11 +1,11 @@
 {
   "app": {
-    "version": "1.9.8",
-    "build": 19
+    "version": "1.9.9",
+    "build": 20
   },
   "game": {
     "version": "0.5.12.11",
     "build": 157
   },
-  "releasedAt": "2026-12-13T17:19:39Z"
+  "releasedAt": "2026-12-13T17:58:28Z"
 }
