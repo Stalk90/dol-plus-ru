@@ -215,3 +215,6 @@ scene viewer).
 
 **Files:** `Sources/GameSave.swift`, `Sources/GameWebView.swift`,
 `Tests/AppLogicTests.swift`.
+
+**Verified:** on device, launcher 1.9.9 (20), Orphanage main hall — quick save
+writes `Documents/QuickSave.save` and quick load restores it.
