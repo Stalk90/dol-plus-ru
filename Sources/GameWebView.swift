@@ -199,7 +199,7 @@ struct GameScreen: View {
     @State private var showingAlert = false
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .bottomTrailing) {
             GameWebView(store: store, url: version.url)
                 .ignoresSafeArea()
 
@@ -290,7 +290,7 @@ struct GameScreen: View {
                     .padding(10)
                     .background(.ultraThinMaterial, in: Circle())
             }
-            .padding(.top, 8)
+            .padding(.bottom, 16)
             .padding(.trailing, 12)
         }
         .background(Color.black)
@@ -322,18 +322,17 @@ struct GameScreen: View {
     }
 
     private func quickSave() {
-        store.webView.evaluateJavaScript("Save.serialize()") { result, error in
-            DispatchQueue.main.async {
-                guard error == nil, let text = result as? String, !text.isEmpty else {
-                    show("Не удалось получить сохранение. Проверь, что игра загрузилась.")
-                    return
-                }
+        SaveReader(webView: store.webView).read { result in
+            switch result {
+            case .success(let text):
                 do {
                     try text.write(to: quickSaveURL, atomically: true, encoding: .utf8)
                     show("Быстрое сохранение записано.")
                 } catch {
                     show("Ошибка записи: \(error.localizedDescription)")
                 }
+            case .failure(let failure):
+                show(failure.message)
             }
         }
     }
@@ -347,26 +346,20 @@ struct GameScreen: View {
     }
 
     private func exportSave() {
-        store.webView.evaluateJavaScript("Save.serialize()") { result, error in
-            guard error == nil, let text = result as? String, !text.isEmpty else {
-                DispatchQueue.main.async {
-                    show("Не удалось получить сохранение.")
-                }
-                return
-            }
+        SaveReader(webView: store.webView).read { result in
+            switch result {
+            case .failure(let failure):
+                show(failure.message)
+            case .success(let text):
+                let formatter = DateFormatter()
+                formatter.dateFormat = "yyyy-MM-dd-HH-mm"
+                let name = "DoLPlus-\(formatter.string(from: Date())).save"
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
 
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyy-MM-dd-HH-mm"
-            let name = "DoLPlus-\(formatter.string(from: Date())).save"
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-
-            do {
-                try text.write(to: url, atomically: true, encoding: .utf8)
-                DispatchQueue.main.async {
+                do {
+                    try text.write(to: url, atomically: true, encoding: .utf8)
                     share(url)
-                }
-            } catch {
-                DispatchQueue.main.async {
+                } catch {
                     show("Ошибка экспорта: \(error.localizedDescription)")
                 }
             }

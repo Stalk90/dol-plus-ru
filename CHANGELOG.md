@@ -3,6 +3,18 @@
 All user-visible changes to the DoL+ RU launcher. Dates are UTC.
 Version format: app version (build) — game version/build.
 
+## 1.9.8 (19) — 2026-12-13
+- The in-game **⋯** menu moved from the top-right to the bottom-right corner,
+  so it no longer covers the translation version line at the top.
+- Quick save no longer fails with «Не удалось получить сохранение. Проверь,
+  что игра загрузилась.»: a DoL save is megabytes long and WKWebView returned
+  an empty result for it. The save is now parked in the page and read in
+  128 KiB slices with a length check (`Sources/GameSave.swift`).
+- Saving explains the real reason instead of one generic message: the page is
+  still loading, the scene forbids saving (`nosave` tag or the scene viewer),
+  ironman mode allows the autosave only, or the game itself threw.
+- Export to a file uses the same reader, so it reports the same reasons.
+
 ## 1.9.7 (18) — 2026-12-13
 - Background update alerts: iOS wakes the launcher periodically
   (`BGAppRefreshTask`), it fetches `manifest.json` and posts a local

@@ -105,12 +105,17 @@ remain.
 
 ## Saves
 
-The in-game **⋯** menu provides:
+The in-game **⋯** menu (bottom-right corner) provides:
 
 - quick save to `Documents/QuickSave.save`;
 - quick load from the same file;
 - export to a share sheet;
 - import from Files.
+
+A save is several megabytes, so it is read from the web view in slices: the
+launcher first asks the game why saving is impossible and shows the real
+reason (page still loading, the scene forbids saving, ironman mode, a game
+error) instead of a generic failure.
 
 Regular in-game save slots also work and stay inside the app container.
 

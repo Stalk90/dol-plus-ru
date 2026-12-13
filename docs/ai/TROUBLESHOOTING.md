@@ -180,3 +180,30 @@ delete the container.
 
 **Fix:** use the in-game **⋯ → Импорт из файла…** (copy mode). The JS falls back
 from `DoLSave.import` to `DeserializeGame`.
+
+### Quick save says «Не удалось получить сохранение. Проверь, что игра загрузилась.»
+
+**Problem:** pressing quick save (or export) always ended with that alert, even
+with the game fully loaded.
+
+**Cause:** two separate things.
+
+1. A DoL save is several megabytes. `WKWebView.evaluateJavaScript("Save.serialize()")`
+   hands back `nil` without an error for such a large string, so the old code
+   could never see the text.
+2. `Save.serialize()` legitimately returns `null` when the game forbids saving
+   (`Config.saves.isAllowed()`: a `nosave` tagged passage or the scene viewer),
+   which the old code reported with the same misleading message.
+
+**Fix:** `SaveReader` (`Sources/GameSave.swift`).
+
+1. A small probe returns `{ ok: false, reason: … }` for `notReady`,
+   `disallowed` (`Config.saves.isAllowed()`), `ironman` (`V.ironmanmode`),
+   `empty`, or a game exception with its message; Swift maps each reason to
+   its own text.
+2. When saving is allowed, the text is stored on `window.__dolLauncherSave`,
+   its length is checked, and it is read back with `substring` in 128 KiB
+   slices; every slice length is verified, then the page entry is cleared.
+
+**Files:** `Sources/GameSave.swift`, `Sources/GameWebView.swift`,
+`Tests/AppLogicTests.swift`.

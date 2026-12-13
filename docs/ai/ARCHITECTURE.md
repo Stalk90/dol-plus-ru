@@ -16,6 +16,7 @@
 | `Sources/GameManifest.swift` | manifest/state models, install planning, SHA-256 helpers |
 | `Sources/FileDownloader.swift` | resumable asset downloader |
 | `Sources/GameWebView.swift` | `WebViewStore`, `GameContainerView`, `GameWebView`, `GameScreen`, saves UI, document picker |
+| `Sources/GameSave.swift` | `SaveReader` (chunked `Save.serialize()` transfer) and `SaveReadFailure` messages |
 | `Support/Info.plist` | bundle ID, version/build, launch screen, file sharing, fullscreen |
 | `source.json` | SideStore source with app metadata, links and IPA size |
 | `version.json` | single source of truth for app and game versions |
@@ -80,13 +81,20 @@ Assets in the `v1` release:
 ## Game screen
 
 `GameScreen` owns a `WebViewStore` (one `WKWebView` per screen) and overlays a
-`Menu` button in the top-right corner with:
+`Menu` button in the bottom-right corner with:
 
 - app version (disabled item, from `AppInfo.version`);
 - zoom submenu (50–110% and reset);
 - quick save / quick load;
 - export / import;
 - close.
+
+Quick save and export do not call `Save.serialize()` directly: a save is
+megabytes long and WKWebView returns an empty result for such a large
+JavaScript string. `SaveReader` (`Sources/GameSave.swift`) runs a small probe
+that reports why saving is impossible (`notReady`, `disallowed`, `ironman`,
+`empty`, a game exception), parks the text on `window.__dolLauncherSave` and
+reads it back in 128 KiB slices, checking the total length.
 
 The WebView is wrapped by `GameWebView` (a `UIViewRepresentable`) which returns
 a `GameContainerView`.

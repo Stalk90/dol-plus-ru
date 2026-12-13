@@ -346,4 +346,55 @@ final class AppLogicTests: XCTestCase {
         XCTAssertFalse(UpdateNotifier.shouldNotify(remoteBuild: 114, installedBuild: 115, lastNotifiedBuild: 0))
         XCTAssertFalse(UpdateNotifier.shouldNotify(remoteBuild: 116, installedBuild: 115, lastNotifiedBuild: 116))
     }
+
+    // MARK: - Save reading
+
+    func testSaveChunkRangesCoverTheWholeText() {
+        XCTAssertEqual(SaveReader.chunkRanges(length: 0), [])
+        XCTAssertEqual(SaveReader.chunkRanges(length: 5, chunkSize: 10), [0..<5])
+
+        let ranges = SaveReader.chunkRanges(length: 25, chunkSize: 10)
+        XCTAssertEqual(ranges, [0..<10, 10..<20, 20..<25])
+        XCTAssertEqual(ranges.map(\.count).reduce(0, +), 25)
+        XCTAssertEqual(ranges.first?.lowerBound, 0)
+        XCTAssertEqual(ranges.last?.upperBound, 25)
+
+        let exact = SaveReader.chunkRanges(length: 20, chunkSize: 10)
+        XCTAssertEqual(exact, [0..<10, 10..<20])
+    }
+
+    func testSaveReadFailureReasons() {
+        XCTAssertEqual(SaveReader.failure(from: ["reason": "notReady"]), .notReady)
+        XCTAssertEqual(SaveReader.failure(from: ["reason": "disallowed"]), .disallowed)
+        XCTAssertEqual(SaveReader.failure(from: ["reason": "ironman"]), .ironman)
+        XCTAssertEqual(SaveReader.failure(from: ["reason": "empty"]), .empty)
+        XCTAssertEqual(
+            SaveReader.failure(from: ["reason": "game", "message": "boom"]),
+            .game("boom")
+        )
+        XCTAssertEqual(
+            SaveReader.failure(from: ["reason": "game"]),
+            .game("неизвестная ошибка")
+        )
+        if case .bridge = SaveReader.failure(from: ["reason": "???"]) {
+            // expected
+        } else {
+            XCTFail("unknown reason must fall back to the bridge error")
+        }
+    }
+
+    func testSaveReadFailureMessagesMentionTheCause() {
+        XCTAssertTrue(SaveReadFailure.notReady.message.contains("загружается"))
+        XCTAssertTrue(SaveReadFailure.disallowed.message.contains("запрещает"))
+        XCTAssertTrue(SaveReadFailure.ironman.message.contains("Железного Человека"))
+        XCTAssertTrue(SaveReadFailure.empty.message.contains("пустое"))
+        XCTAssertTrue(SaveReadFailure.game("boom").message.contains("boom"))
+        XCTAssertTrue(SaveReadFailure.bridge("timeout").message.contains("timeout"))
+        for failure in [
+            SaveReadFailure.notReady, .disallowed, .ironman, .empty,
+            .game("x"), .bridge("y")
+        ] {
+            XCTAssertFalse(failure.message.isEmpty)
+        }
+    }
 }
