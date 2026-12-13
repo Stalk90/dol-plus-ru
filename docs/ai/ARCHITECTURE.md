@@ -89,12 +89,15 @@ Assets in the `v1` release:
 - export / import;
 - close.
 
-Quick save and export do not call `Save.serialize()` directly: a save is
-megabytes long and WKWebView returns an empty result for such a large
-JavaScript string. `SaveReader` (`Sources/GameSave.swift`) runs a small probe
-that reports why saving is impossible (`notReady`, `disallowed`, `ironman`,
-`empty`, a game exception), parks the text on `window.__dolLauncherSave` and
-reads it back in 128 KiB slices, checking the total length.
+Quick save and export cannot call `Save.serialize()` from the launcher: `Save`
+is not a page global in DoL (SugarCube keeps it inside its own closure, and the
+story JavaScript exposes only `window.SerializeGame`), so such a call throws
+`ReferenceError: Save is not defined`. `SaveReader` (`Sources/GameSave.swift`)
+resolves `window.SerializeGame` (with a `window.Save.serialize` fallback), runs
+a small probe that reports why saving is impossible (`notReady`, `disallowed`,
+`ironman`, `empty`, a game exception), parks the text on
+`window.__dolLauncherSave` and reads it back in 128 KiB slices, because a save
+is megabytes long and WKWebView may drop a single huge return value.
 
 The WebView is wrapped by `GameWebView` (a `UIViewRepresentable`) which returns
 a `GameContainerView`.

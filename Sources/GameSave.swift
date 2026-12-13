@@ -34,26 +34,37 @@ enum SaveReadFailure: Error, Equatable {
     }
 }
 
-/// Pulls `Save.serialize()` out of the game page in slices.
+/// Pulls a save out of the game page in slices.
 ///
-/// A DoL save is megabytes long, and WKWebView hands back an empty result for
-/// such a large JavaScript string (the completion handler gets `nil` without
-/// an error). So the text is parked on `window.__dolLauncherSave`, its length
-/// is checked, and the save is read back in `chunkSize` pieces that are joined
-/// and verified in Swift.
+/// Two things matter here:
+///
+/// 1. `Save` is **not** a page global in DoL: SugarCube's engine keeps it in its
+///    own closure, and only the story JavaScript exposes it, as
+///    `window.SerializeGame` (= `Save.serialize`). Calling `Save.serialize()`
+///    from the launcher throws `ReferenceError: Save is not defined`.
+/// 2. A save is megabytes long, and WKWebView may hand back an empty result for
+///    such a large JavaScript string. So the text is parked on
+///    `window.__dolLauncherSave`, its length is checked, and the save is read
+///    back in `chunkSize` pieces that are joined and verified in Swift.
 final class SaveReader {
     static let chunkSize = 128 * 1024
 
     static let probeScript = """
     (function () {
         try {
-            if (typeof Save === "undefined" || !Save || typeof Save.serialize !== "function") {
+            let serialize = window.SerializeGame;
+            if (typeof serialize !== "function") {
+                serialize = (window.Save && typeof window.Save.serialize === "function")
+                    ? window.Save.serialize
+                    : null;
+            }
+            if (typeof serialize !== "function") {
                 return { ok: false, reason: "notReady" };
             }
-            if (typeof V !== "undefined" && V && V.ironmanmode) {
+            if (window.V && window.V.ironmanmode) {
                 return { ok: false, reason: "ironman" };
             }
-            const settings = window.Config && Config.saves;
+            const settings = window.Config && window.Config.saves;
             if (settings && typeof settings.isAllowed === "function") {
                 let allowed = false;
                 try {
@@ -65,7 +76,7 @@ final class SaveReader {
                     return { ok: false, reason: "disallowed" };
                 }
             }
-            const text = Save.serialize();
+            const text = serialize();
             if (typeof text !== "string" || text.length === 0) {
                 return { ok: false, reason: "empty" };
             }

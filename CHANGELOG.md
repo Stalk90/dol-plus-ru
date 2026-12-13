@@ -3,16 +3,26 @@
 All user-visible changes to the DoL+ RU launcher. Dates are UTC.
 Version format: app version (build) — game version/build.
 
+## 1.9.9 (20) — 2026-12-13
+- Quick save works again. The launcher called `Save.serialize()`, but `Save` is
+  not a page global in DoL — SugarCube keeps it in its own closure and only the
+  story JavaScript exposes `window.SerializeGame`. The call threw
+  `ReferenceError: Save is not defined`, which 1.9.8 reported as «Игра ещё
+  загружается». The reader now uses `window.SerializeGame` (with a
+  `window.Save.serialize` fallback), so saving and export work.
+- The save probe now checks `window.V` and `window.Config`, so ironman mode and
+  the "scene forbids saving" case are reported correctly.
+
 ## 1.9.8 (19) — 2026-12-13
 - The in-game **⋯** menu moved from the top-right to the bottom-right corner,
   so it no longer covers the translation version line at the top.
-- Quick save no longer fails with «Не удалось получить сохранение. Проверь,
-  что игра загрузилась.»: a DoL save is megabytes long and WKWebView returned
-  an empty result for it. The save is now parked in the page and read in
-  128 KiB slices with a length check (`Sources/GameSave.swift`).
-- Saving explains the real reason instead of one generic message: the page is
-  still loading, the scene forbids saving (`nosave` tag or the scene viewer),
-  ironman mode allows the autosave only, or the game itself threw.
+- Quick save got a real error report instead of «Не удалось получить
+  сохранение. Проверь, что игра загрузилась.»: the page is still loading, the
+  scene forbids saving (`nosave` tag or the scene viewer), ironman mode allows
+  the autosave only, or the game itself threw.
+- The save is parked in the page and read in 128 KiB slices with a length
+  check (`Sources/GameSave.swift`), so a multi-megabyte save cannot be lost by
+  a single large JavaScript return value.
 - Export to a file uses the same reader, so it reports the same reasons.
 
 ## 1.9.7 (18) — 2026-12-13

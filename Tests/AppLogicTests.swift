@@ -363,6 +363,12 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(exact, [0..<10, 10..<20])
     }
 
+    func testSaveProbeUsesWindowSerializeGame() {
+        // `Save` is not a page global in DoL; only `window.SerializeGame` is.
+        XCTAssertTrue(SaveReader.probeScript.contains("window.SerializeGame"))
+        XCTAssertFalse(SaveReader.probeScript.contains("Save.serialize()"))
+    }
+
     func testSaveReadFailureReasons() {
         XCTAssertEqual(SaveReader.failure(from: ["reason": "notReady"]), .notReady)
         XCTAssertEqual(SaveReader.failure(from: ["reason": "disallowed"]), .disallowed)

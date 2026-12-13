@@ -113,10 +113,12 @@ The in-game **⋯** menu (bottom-right corner) provides:
 - export to a share sheet;
 - import from Files.
 
-A save is several megabytes, so it is read from the web view in slices: the
-launcher first asks the game why saving is impossible and shows the real
-reason (page still loading, the scene forbids saving, ironman mode, a game
-error) instead of a generic failure.
+A save is several megabytes, so it is read from the web view in slices. The
+launcher also cannot call `Save.serialize()` — `Save` is not a page global in
+DoL, only `window.SerializeGame` is — so it goes through that entry point, asks
+the game why saving is impossible and shows the real reason (page still loading,
+the scene forbids saving, ironman mode, a game error) instead of a generic
+failure.
 
 Regular in-game save slots also work and stay inside the app container.
 
