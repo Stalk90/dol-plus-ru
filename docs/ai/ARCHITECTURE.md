@@ -42,6 +42,25 @@
 6. Selecting a version presents `GameScreen` in a `fullScreenCover`; its menu
    also offers a manual update check.
 
+### Background update alerts
+
+`UpdateNotifier` registers a `BGAppRefreshTask`
+(`com.stalker.dolplusru.refresh`, declared in `Support/Info.plist` together with
+`UIBackgroundModes → fetch`). It is scheduled on launch and whenever the app
+goes to the background, with `earliestBeginDate` six hours ahead; iOS decides
+the real wake-up time.
+
+On wake it fetches the same `manifest.json`, compares `game.build` with the
+build parsed from the installed tag (`game-…-r115` → 115) and posts a local
+notification when the remote build is higher. Nothing is sent more than once
+per build (`notifiedGameBuild`), and the checks can be disabled with the
+«Уведомлять об обновлениях» toggle (`backgroundUpdateChecks`, default on).
+
+No server or APNs entitlement is involved: local notifications survive
+SideStore re-signing, while true push would need a backend plus a push-enabled
+profile. The notification carries `gameBuild`/`gameTag` in `userInfo` for
+future deep linking; today the app simply checks again on activation.
+
 `GameInstaller` stores `GameInstallState` (tag + HTML/image hashes) in
 `UserDefaults["installedGameState"]`. Legacy installs are migrated by hashing
 the installed HTML once; when it matches the published manifest, the image hash

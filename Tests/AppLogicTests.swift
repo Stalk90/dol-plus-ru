@@ -332,4 +332,18 @@ final class AppLogicTests: XCTestCase {
     private func decodedChunkList() throws -> ChunkList {
         try JSONDecoder().decode(ChunkList.self, from: Data(Self.chunkListJSON.utf8))
     }
+
+    func testBuildNumberParsing() {
+        XCTAssertEqual(UpdateNotifier.buildNumber(fromTag: "game-0.5.12.11-r115"), 115)
+        XCTAssertEqual(UpdateNotifier.buildNumber(fromTag: "game-0.5.12.11"), 0)
+        XCTAssertEqual(UpdateNotifier.buildNumber(fromTag: nil), 0)
+        XCTAssertEqual(UpdateNotifier.buildNumber(fromTag: "game-0.5.12.11-r"), 0)
+    }
+
+    func testNotificationDecision() {
+        XCTAssertTrue(UpdateNotifier.shouldNotify(remoteBuild: 116, installedBuild: 115, lastNotifiedBuild: 0))
+        XCTAssertFalse(UpdateNotifier.shouldNotify(remoteBuild: 115, installedBuild: 115, lastNotifiedBuild: 0))
+        XCTAssertFalse(UpdateNotifier.shouldNotify(remoteBuild: 114, installedBuild: 115, lastNotifiedBuild: 0))
+        XCTAssertFalse(UpdateNotifier.shouldNotify(remoteBuild: 116, installedBuild: 115, lastNotifiedBuild: 116))
+    }
 }

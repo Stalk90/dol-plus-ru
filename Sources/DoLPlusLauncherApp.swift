@@ -2,6 +2,11 @@ import SwiftUI
 
 @main
 struct DoLPlusLauncherApp: App {
+    init() {
+        UpdateNotifier.register()
+        UpdateNotifier.schedule()
+    }
+
     var body: some Scene {
         WindowGroup {
             LauncherView()
@@ -37,6 +42,7 @@ struct LauncherView: View {
     @State private var showingChangelog = false
     @StateObject private var installer = GameInstaller()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("backgroundUpdateChecks") private var backgroundChecks = true
 
     var body: some View {
         NavigationView {
@@ -145,6 +151,21 @@ struct LauncherView: View {
                             .font(.caption2)
                             .foregroundColor(.secondary)
                     }
+
+                    Toggle(isOn: $backgroundChecks) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Уведомлять об обновлениях")
+                            Text("Фоновая проверка в удобное для iOS время")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .onChange(of: backgroundChecks) { enabled in
+                        UpdateNotifier.backgroundChecksEnabled = enabled
+                        if enabled {
+                            UpdateNotifier.requestAuthorizationIfNeeded()
+                        }
+                    }
                 }
 
                 Section {
@@ -181,6 +202,14 @@ struct LauncherView: View {
                     } label: {
                         Label("Что нового в переводе", systemImage: "sparkles")
                     }
+
+                    Link(destination: Self.latestReleaseURL) {
+                        Label("Последняя версия лаунчера", systemImage: "arrow.up.forward.app")
+                    }
+
+                    Link(destination: Self.ipaDownloadURL) {
+                        Label("Скачать IPA напрямую", systemImage: "square.and.arrow.down")
+                    }
                 }
             }
             .navigationTitle("DoL+ RU")
@@ -202,7 +231,13 @@ struct LauncherView: View {
             switch phase {
             case .active:
                 installer.startAutoCheck()
+                if installer.hasGame {
+                    UpdateNotifier.requestAuthorizationIfNeeded()
+                }
                 Task { await installer.checkForUpdate(silent: true) }
+            case .background:
+                installer.stopAutoCheck()
+                UpdateNotifier.schedule()
             default:
                 installer.stopAutoCheck()
             }
@@ -240,6 +275,14 @@ struct LauncherView: View {
         formatter.dateFormat = "HH:mm"
         return formatter
     }()
+
+    /// Release page: shows the published launcher version and assets.
+    static let latestReleaseURL = URL(string: "https://github.com/Stalk90/dol-plus-ru/releases/latest")!
+
+    /// Direct download of the newest signed IPA (permanent link).
+    static let ipaDownloadURL = URL(
+        string: "https://github.com/Stalk90/dol-plus-ru/releases/latest/download/DoLPlusLauncher.ipa"
+    )!
 
     private func scan() {
         let fm = FileManager.default

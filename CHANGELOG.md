@@ -3,6 +3,19 @@
 All user-visible changes to the DoL+ RU launcher. Dates are UTC.
 Version format: app version (build) — game version/build.
 
+## 1.9.7 (18) — 2026-12-13
+- Background update alerts: iOS wakes the launcher periodically
+  (`BGAppRefreshTask`), it fetches `manifest.json` and posts a local
+  notification when a newer translation build is published. No server and
+  no push entitlement, so it keeps working after SideStore re-signing; the
+  wake-up time is chosen by iOS.
+- The alert is shown once per build and only when the installed game is
+  older; notification permission is asked once, on the first launch with
+  the game installed.
+- New toggle «Уведомлять об обновлениях» turns the background checks off.
+- «О приложении» now links to the latest release page and to the direct IPA
+  download, so the published version can be checked without leaving the app.
+
 ## 1.9.4 (15) — 2026-12-12
 - The game package is split into `DoLPlus_RU_html.zip` (~11 MB) and
   `DoLPlus_img.zip` (~130 MB) with `manifest.json`; the launcher downloads only
