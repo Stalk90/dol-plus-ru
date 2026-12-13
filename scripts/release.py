@@ -372,9 +372,9 @@ def main() -> int:
             source["apps"][0]["versions"][0]["size"] = sizes[IPA_NAME]
         write_json(source_path, source)
 
-        version = read_json(version_path)
-        version["releasedAt"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        write_json(version_path, version)
+        # `releasedAt` is written before the upload and must stay there:
+        # verify_release.py fails when the published IPA is older than it, and
+        # rewriting it after the upload makes that comparison flaky by seconds.
 
         run([sys.executable, str(ROOT / "scripts" / "check_versions.py")])
         run([sys.executable, str(ROOT / "scripts" / "check_docs.py")])
