@@ -95,6 +95,7 @@ Swift-тесты запускаются отдельным workflow `test-ios.ym
 | Докачка и Range-запросы | `Sources/FileDownloader.swift` |
 | Интерфейс лаунчера, ченджлог | `Sources/DoLPlusLauncherApp.swift` |
 | Меню игры, масштаб, сохранения | `Sources/GameWebView.swift` |
+| Чтение сохранения из игры частями | `Sources/GameSave.swift` |
 | Автоматизация релиза | `scripts/release.py` |
 | Проверка релиза | `scripts/verify_release.py` |
 

@@ -45,6 +45,7 @@ Sources/
   GameManifest.swift         manifest models, install planning, SHA-256 helpers
   FileDownloader.swift       resumable asset downloads
   GameWebView.swift          WKWebView, zoom container, saves menu
+  GameSave.swift             chunked save transfer and save error reasons
 Support/
   Info.plist                 bundle settings, file sharing
 scripts/
