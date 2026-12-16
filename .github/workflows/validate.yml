@@ -13,14 +13,28 @@ on:
       - pyproject.toml
       - .github/workflows/validate.yml
   pull_request:
+    paths:
+      - version.json
+      - source.json
+      - Support/Info.plist
+      - scripts/**
+      - Tests/**
+      - requirements-dev.txt
+      - pyproject.toml
+      - .github/workflows/validate.yml
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
