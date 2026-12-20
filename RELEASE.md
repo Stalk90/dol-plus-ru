@@ -46,10 +46,10 @@ commit or stash first.
 
 ## Game package release (split assets)
 
-The game assets are built in `E:\dol+` and uploaded to the same `v1` release:
+The game assets are built in `E:\AI_projects\dol+` and uploaded to the same `v1` release:
 
 ```powershell
-cd E:\dol+
+cd E:\AI_projects\dol+
 python final_build.py         # rebuild the HTML
 copy D:\Games\DoLPlus\game\DoLPlus_0.5.12.11.html `
      D:\Games\DoLPlus\game\iPhone_package\DoLPlus_iOS\DoLPlus_RU.html

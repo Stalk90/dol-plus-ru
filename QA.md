@@ -240,7 +240,7 @@ SHA-256 с установленным и качает только измени�
 в меню **⋯** игры.
 
 Файлы: `Sources/GameManifest.swift`, `Sources/GameInstaller.swift`,
-`Sources/FileDownloader.swift`; сборка ассетов — `E:\dol+\build_game_packs.py`.
+`Sources/FileDownloader.swift`; сборка ассетов — `E:\AI_projects\dol+\build_game_packs.py`.
 
 ### 3.7. Версия перевода и «Что нового»
 
@@ -252,7 +252,7 @@ SHA-256 с установленным и качает только измени�
 - в меню **⋯** игры — `Перевод …`, пункт «Что нового в переводе» и ручная
   проверка обновлений.
 
-Ченджлог берётся из `E:\dol+\data\translation_notes.json` (сборка кладёт его в
+Ченджлог берётся из `E:\AI_projects\dol+\data\translation_notes.json` (сборка кладёт его в
 манифест) и кэшируется на устройстве, поэтому виден без сети. Чтобы выпустить
 новую сборку перевода, добавь запись в этот файл и выполни
 `python build_game_packs.py --upload`.

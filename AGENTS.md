@@ -11,7 +11,7 @@ user-facing copies.
 3. `docs/ai/ARCHITECTURE.md` — components and data flow.
 4. `docs/ai/TROUBLESHOOTING.md` — verified fixes for known problems.
 5. `version.json` — the single source of truth for app/game versions.
-6. Cold start for a new agent: `E:\dol+\docs\ai\COLD_START.md`.
+6. Cold start for a new agent: `E:\AI_projects\dol+\docs\ai\COLD_START.md`.
 
 Russian copies (`README.ru.md`, `QA.md`) are updated only when the content
 changes or the user needs them. Do not treat them as the source of truth.
