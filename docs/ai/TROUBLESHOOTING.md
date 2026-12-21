@@ -218,3 +218,33 @@ scene viewer).
 
 **Verified:** on device, launcher 1.9.9 (20), Orphanage main hall — quick save
 writes `Documents/QuickSave.save` and quick load restores it.
+
+## Game runtime
+
+### Wardrobe crash: `<<listsleepoutfits>>` / `State.local.outfit.type`
+
+**Problem:** entering the orphanage bedroom after creating a custom outfit failed
+with `<<listsleepoutfits>>: errors within widget code (<<if>>: bad conditional
+expression in <<if>> clause: TypeError: undefined is not an object (evaluating
+'State.local.outfit.type'))`.
+
+**Cause:** `wardrobeNewOutfit` in `src/story.twee` had `<<print
+window.clothingNameRu($worn.<slot>.name)>>` injected inside a multi-line
+`<<set _newOutfit to { ... }>>` object literal. The `<<set>>` expression failed
+with `SyntaxError`, `_newOutfit` stayed `undefined`, and `<<set
+$outfit.push(_newOutfit)>>` stored an `undefined` element in the save's
+`$outfit` array. Every outfit loop then crashed on `$_outfit.type`. The same
+bug also saved Russian display names instead of English logic names.
+
+**Fix:** restore plain English logic names in `_newOutfit` (`clone($worn.slot.name)`);
+add `outfitCleanup` to drop `undefined`/non-object entries, normalize missing
+`type`, and reindex `$outfit` — called on save load (`backComp`) and at outfit
+UI entry points; also define `_equip` before the color branch in `wardrobeNewOutfit`
+so the default unchecked-colors path no longer hits `<<for range undefined>>`;
+make `polish_clothing_names.py` skip multi-line expression
+macros; teach `tools/check_macros.py` to reject raw nested `<<print>>`/`<<=>>`
+inside expression macros. Shipped in game build r311.
+
+**Verified:** on rebuilt HTML in Chromium — a save with `undefined` in `$outfit`
+heals on `<<listsleepoutfits>>` and renders the wardrobe; outfit creation parses
+and stores English names; `tools/check_macros.py` and workflow tests pass.
