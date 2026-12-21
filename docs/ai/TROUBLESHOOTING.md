@@ -237,13 +237,20 @@ $outfit.push(_newOutfit)>>` stored an `undefined` element in the save's
 bug also saved Russian display names instead of English logic names.
 
 **Fix:** restore plain English logic names in `_newOutfit` (`clone($worn.slot.name)`);
-add `outfitCleanup` to drop `undefined`/non-object entries, normalize missing
-`type`, and reindex `$outfit` — called on save load (`backComp`) and at outfit
-UI entry points; also define `_equip` before the color branch in `wardrobeNewOutfit`
+add `outfitCleanup` to compact sparse arrays (`Array.from`), drop
+`undefined`/non-object entries, normalize missing `type`, and reindex
+`$outfit` — called on save load (`backComp`), at the top of `modupdate` (before
+the `modRingsEarrings` migration) and at outfit UI entry points; also define `_equip` before the color branch in `wardrobeNewOutfit`
 so the default unchecked-colors path no longer hits `<<for range undefined>>`;
 make `polish_clothing_names.py` skip multi-line expression
 macros; teach `tools/check_macros.py` to reject raw nested `<<print>>`/`<<=>>`
 inside expression macros. Shipped in game build r311.
+
+
+**Follow-up (r312):** old saves could also contain sparse holes in `$outfit`
+(e.g. after compression); `Array.from` now compacts them before the
+`<<doVersionCheck>>` / `<<modRingsEarrings>>` migration in Temple Quarters,
+and `outfitCleanup` also runs at the start of `modupdate`.
 
 **Verified:** on rebuilt HTML in Chromium — a save with `undefined` in `$outfit`
 heals on `<<listsleepoutfits>>` and renders the wardrobe; outfit creation parses
